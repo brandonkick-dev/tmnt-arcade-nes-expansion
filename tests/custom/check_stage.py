@@ -3,7 +3,10 @@
 
     check_stage.py HEADLESS ASSETS SOURCE_DIR WORK_DIR
 
-1. SNOWY CENTRAL PARK from the menu: the game says "custom stage 101", and its map is drawn in the snow palette
+0. HIGH-TECH DOJO from the menu (the last item) starts custom stage 102 in area 8; after a quit the level select has its
+   own area back (Bolt 03 Task 3.10).
+
+1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last): the game says "custom stage 101", and its map is drawn in the snow palette
    (colour 752's first pen, (82, 90, 115), covers much of the screen: the street's own map has none of it).
 2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
    played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back).
@@ -76,6 +79,17 @@ def main():
     wall = (slice(40, 110), slice(0, 300))
     if np.abs(shown[3300][wall] - normal[3300][wall]).max() != 0:
         failures.append("area 2 after the stage is not the street's picture: the stage's art or map was left behind")
+
+    # HIGH-TECH DOJO from the menu (the last line): custom stage 102 on the Technodrome's area 8; after a quit, the level
+    # select's area is given back (two RIGHTs from the first area: area 2, the street, as fresh) and no stage is on
+    dojo, _ = run(headless, assets, source, work, "dojo", "custom/dojo.actions", 1100, [1000])
+    if "custom stage 102" not in dojo.get(1000, "") or "area 8" not in dojo.get(1000, ""):
+        failures.append("the menu's HIGH-TECH DOJO did not start custom stage 102 in area 8: " + dojo.get(1000, "?"))
+    gone, shown_dojo = run(headless, assets, source, work, "dojo_after", "custom/dojo_after.actions", 3350, [3300])
+    if "area 2" not in gone.get(3300, "") or "custom stage" in gone.get(3300, ""):
+        failures.append("after the Dojo and a quit: not area 2 with no stage on: " + gone.get(3300, "?"))
+    if np.abs(shown_dojo[3300][wall] - normal[3300][wall]).max() != 0:
+        failures.append("area 2 after the Dojo is not the street's picture")
 
     # the fight, as committed (tests/console/snow_park*.txt: the menu to Tora's defeat), run twice: the same hashes
     fight_script = os.path.join(source, "tests", "console", "snow_park_play.txt")

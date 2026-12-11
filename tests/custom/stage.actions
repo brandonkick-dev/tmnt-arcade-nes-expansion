@@ -1,5 +1,6 @@
-# the menu's SNOWY CENTRAL PARK (the last line: UP wraps to it), then its turtle choice
+# the menu's SNOWY CENTRAL PARK (the second last line: UP twice wraps to it; the last is HIGH-TECH DOJO), then its turtle choice
 200 accept
 500 up
+505 up
 510 accept
 800 accept

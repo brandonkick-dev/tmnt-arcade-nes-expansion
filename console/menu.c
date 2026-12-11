@@ -94,9 +94,9 @@ static const int wide_crops[WIDE_KINDS] = { 0, 9, 0, 13 };
    (Sebas: "la version de android no tiene video, no le puedo poner filtros"). Their names then past their lists,
    never chosen) */
 #ifdef TMNT_SYSTEM_EXIT
-enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_SNOW_PARK, MENU_ITEMS, MENU_EXIT = 100 };
+enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_SNOW_PARK, MENU_DOJO, MENU_ITEMS, MENU_EXIT = 100 };
 #else
-enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_EXIT, MENU_SNOW_PARK, MENU_ITEMS };
+enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_EXIT, MENU_SNOW_PARK, MENU_DOJO, MENU_ITEMS };
 #endif
 enum { WAY_NORMAL, WAY_BOSS_RUSH, WAY_RONIN, WAY_BACK, WAY_ITEMS };
 enum { LEVEL_AREA, LEVEL_LIVES, LEVEL_HEALTH, LEVEL_ORIGINAL, LEVEL_SAME, LEVEL_START, LEVEL_BACK, LEVEL_ITEMS };
@@ -115,10 +115,10 @@ enum { SOUND_MUSIC, SOUND_EFFECT, SOUND_VOICE, SOUND_STOP, SOUND_BACK, SOUND_ITE
 
 #ifdef TMNT_SYSTEM_EXIT
 static const char *const menu_items[MENU_ITEMS] = { "ARCADE", "SPLINTER WAY", "MULTIPLAYER", "OPTIONS",
-	"SNOWY CENTRAL PARK" };
+	"SNOWY CENTRAL PARK", "HIGH-TECH DOJO" };
 #else
 static const char *const menu_items[MENU_ITEMS] = { "ARCADE", "SPLINTER WAY", "MULTIPLAYER", "OPTIONS", "EXIT",
-	"SNOWY CENTRAL PARK" };
+	"SNOWY CENTRAL PARK", "HIGH-TECH DOJO" };
 #endif
 static const char *const way_items[WAY_ITEMS] = { "NORMAL", "BOSS RUSH", "RONIN", "BACK" };    /* (RONIN: modes.c) */
 /* LEVEL SELECT: the areas by number (the game's 0-9 shown 1-10) and by what they are (the scenarios' names) */
@@ -351,10 +351,37 @@ static void choose_turtle(int mode)
 	open_page(PAGE_CHOICE, 0);
 }
 
-/* The menu's lines: SNOWY CENTRAL PARK, the last, is not in a LAN game (its custom stage is not the network's) */
+/* The menu's lines: the custom stages, the last two, are not in a LAN game (they are not the network's) */
 static int menu_lines(void)
 {
-	return console_lan_playing() ? MENU_ITEMS - 1 : MENU_ITEMS;
+	return console_lan_playing() ? MENU_ITEMS - 2 : MENU_ITEMS;
+}
+
+/* The menu item of the custom stage 'custom_id' (the turtle choice's BACK reopens it) */
+static int custom_stage_item(uint8_t custom_id)
+{
+	return custom_id == CUSTOM_STAGE_DOJO ? MENU_DOJO : MENU_SNOW_PARK;
+}
+
+/* A custom stage's game: LEVEL SELECT's, in the area of its host stage (the registry's), as level_select_page starts it;
+   the level select's own area is kept and given back when the stage is over (console_custom_stage_over) */
+static void start_custom_stage(uint8_t custom_id)
+{
+	const custom_stage_def *def = stage_registry_find(custom_id);
+
+	if (console_lan_playing() || def == NULL)
+		return;    /* (hidden in a LAN game) */
+	console.level_select = true;
+	if (!level_area_borrowed)
+	{
+		level_area_kept = console.level_area;
+		level_area_borrowed = true;
+	}
+	console.level_area = def->host_stage;
+	console.ronin = false;
+	console.boss_rush = false;
+	custom_stage_start(custom_id);
+	choose_turtle(MODE_SPLINTER_WAY);
 }
 
 static void menu_page(uint32_t pressed)
@@ -382,20 +409,10 @@ static void menu_page(uint32_t pressed)
 			console.quit = true;
 			break;
 		case MENU_SNOW_PARK:
-			if (console_lan_playing())
-				break;    /* (hidden in a LAN game) */
-			/* LEVEL SELECT's game in area 2 (the street, the host stage of the custom one), as level_select_page starts it */
-			console.level_select = true;
-			if (!level_area_borrowed)
-			{
-				level_area_kept = console.level_area;
-				level_area_borrowed = true;
-			}
-			console.level_area = 2;
-			console.ronin = false;
-			console.boss_rush = false;
-			custom_stage_start(CUSTOM_STAGE_SNOW_PARK);
-			choose_turtle(MODE_SPLINTER_WAY);
+			start_custom_stage(CUSTOM_STAGE_SNOW_PARK);
+			break;
+		case MENU_DOJO:
+			start_custom_stage(CUSTOM_STAGE_DOJO);
 			break;
 	}
 }
@@ -1059,7 +1076,7 @@ static void choice_page(const uint32_t player_pressed[CONSOLE_PLAYERS])
 				if (custom_stage_current() != NULL)
 				{
 					console.level_select = false;
-					open_page(PAGE_MENU, MENU_SNOW_PARK);    /* (SNOWY CENTRAL PARK came from the menu) */
+					open_page(PAGE_MENU, custom_stage_item(custom_stage_current()->custom_id));    /* (a custom stage came from the menu) */
 				}
 				else if (console.level_select)
 					open_page(PAGE_LEVEL_SELECT, LEVEL_START);
