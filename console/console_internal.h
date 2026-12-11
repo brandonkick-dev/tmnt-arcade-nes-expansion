@@ -32,7 +32,8 @@ enum
 	PAGE_ATTRACT,          /* the game's own attract mode, as the cabinet plays it (its story, the title, its demos,
 	                          the turtles' profiles, the best players): after the presentation untouched, and after a
 	                          while on the menu with nothing pressed (players' issue 20); a key or button, the menu */
-	PAGE_MENU,             /* the title's logo and the menu: ARCADE, SPLINTER WAY, LAN, OPTIONS, EXIT */
+	PAGE_MENU,             /* the title's logo and the menu: ARCADE, SPLINTER WAY, LAN, OPTIONS, EXIT, and last
+	                          SNOWY CENTRAL PARK (custom stage 101, not in a LAN game) */
 	PAGE_SPLINTER_WAY,     /* Splinter Way's modes: NORMAL, BOSS RUSH, RONIN, BACK */
 	PAGE_LEVEL_SELECT,     /* the Konami code's level select (guideline 8; the menu's KONAMI CODE while it is tried):
 	                          the area to start in, infinite lives */
@@ -84,7 +85,7 @@ typedef struct
 	uint32_t player_pressed[CONSOLE_PLAYERS];    /* each player's actions since the game's last frame, out of a
 	                                                game: his stick, buttons and START (the port's fixed keys go
 	                                                with player 1's) */
-	bool level_select;         /* the game being started or played is LEVEL SELECT's: */
+	bool level_select;         /* the game being started or played is LEVEL SELECT's (or SNOWY CENTRAL PARK's, in area 2): */
 	int level_area;            /* its area (0-9, the game's), */
 	bool infinite_lives;       /* its lives kept up, */
 	bool infinite_health;      /* its turtles' health kept full (Sebas: "que no pueda tener dano ninguna tortuga"), */

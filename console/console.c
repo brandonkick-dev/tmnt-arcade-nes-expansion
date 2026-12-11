@@ -22,6 +22,7 @@
  */
 #include "console_internal.h"
 
+#include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "game.h"
 #include "tmnt/machine.h"
 
@@ -458,6 +459,7 @@ static void slots_game_over(void)
 	console_set_mode_lives(MODE_ARCADE);
 	if (!console.restarting)
 	{
+		custom_stage_stop();    /* (a custom stage's game over; RESTART plays it again) */
 		console.level_select = false;    /* (RESTART: LEVEL SELECT's game again, in its area, its turtle) */
 		console_same_turtle = -1;
 		console.ronin = false;
@@ -866,4 +868,11 @@ void console_describe(char *text, size_t size)
 		console.level_select && console.infinite_health ? ", infinite health" : "",
 		console.level_select && console.original_turtles ? ", original turtles" : "", console_same_turtle >= 0 ? ", same turtle" : "", console.ronin ? ", ronin" : console.boss_rush ? (console.rush_crossing ? ", boss rush, crossing" : ", boss rush") : "",
 		console_lan_free_play() ? ", lan free play" : "");
+	if (custom_stage_current() != NULL)    /* (only while one is on: the text is as it was with none) */
+	{
+		const size_t length = strlen(text);
+
+		if (length < size)
+			snprintf(text + length, size - length, ", custom stage %u", (unsigned)custom_stage_current()->custom_id);
+	}
 }

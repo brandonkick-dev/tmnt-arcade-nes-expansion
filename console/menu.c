@@ -20,6 +20,7 @@
  */
 #include "console_internal.h"
 
+#include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "tmnt/sound_board.h"    /* (before game.h: ram.h's names are macros) */
 #include "game.h"
 #include "tmnt/machine.h"
@@ -92,9 +93,9 @@ static const int wide_crops[WIDE_KINDS] = { 0, 9, 0, 13 };
    (Sebas: "la version de android no tiene video, no le puedo poner filtros"). Their names then past their lists,
    never chosen) */
 #ifdef TMNT_SYSTEM_EXIT
-enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_ITEMS, MENU_EXIT = 100 };
+enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_SNOW_PARK, MENU_ITEMS, MENU_EXIT = 100 };
 #else
-enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_EXIT, MENU_ITEMS };
+enum { MENU_ARCADE, MENU_SPLINTER_WAY, MENU_LAN, MENU_OPTIONS, MENU_EXIT, MENU_SNOW_PARK, MENU_ITEMS };
 #endif
 enum { WAY_NORMAL, WAY_BOSS_RUSH, WAY_RONIN, WAY_BACK, WAY_ITEMS };
 enum { LEVEL_AREA, LEVEL_LIVES, LEVEL_HEALTH, LEVEL_ORIGINAL, LEVEL_SAME, LEVEL_START, LEVEL_BACK, LEVEL_ITEMS };
@@ -112,9 +113,11 @@ enum { VIDEO_WINDOW, VIDEO_FULL_SCREEN, VIDEO_PIXELS, VIDEO_INTEGER_SCALE, VIDEO
 enum { SOUND_MUSIC, SOUND_EFFECT, SOUND_VOICE, SOUND_STOP, SOUND_BACK, SOUND_ITEMS };
 
 #ifdef TMNT_SYSTEM_EXIT
-static const char *const menu_items[MENU_ITEMS] = { "ARCADE", "SPLINTER WAY", "MULTIPLAYER", "OPTIONS" };
+static const char *const menu_items[MENU_ITEMS] = { "ARCADE", "SPLINTER WAY", "MULTIPLAYER", "OPTIONS",
+	"SNOWY CENTRAL PARK" };
 #else
-static const char *const menu_items[MENU_ITEMS] = { "ARCADE", "SPLINTER WAY", "MULTIPLAYER", "OPTIONS", "EXIT" };
+static const char *const menu_items[MENU_ITEMS] = { "ARCADE", "SPLINTER WAY", "MULTIPLAYER", "OPTIONS", "EXIT",
+	"SNOWY CENTRAL PARK" };
 #endif
 static const char *const way_items[WAY_ITEMS] = { "NORMAL", "BOSS RUSH", "RONIN", "BACK" };    /* (RONIN: modes.c) */
 /* LEVEL SELECT: the areas by number (the game's 0-9 shown 1-10) and by what they are (the scenarios' names) */
@@ -231,6 +234,8 @@ static void hold_steps(void)
 
 static void open_page(int page, int choice)
 {
+	if (page == PAGE_MENU)
+		custom_stage_stop();    /* (every way back to the menu: SNOWY CENTRAL PARK is over) */
 	console.page = page;
 	console.choice = choice;
 	console.page_frames = 0;
@@ -327,6 +332,12 @@ static void choose_turtle(int mode)
 	open_page(PAGE_CHOICE, 0);
 }
 
+/* The menu's lines: SNOWY CENTRAL PARK, the last, is not in a LAN game (its custom stage is not the network's) */
+static int menu_lines(void)
+{
+	return console_lan_playing() ? MENU_ITEMS - 1 : MENU_ITEMS;
+}
+
 static void menu_page(uint32_t pressed)
 {
 	if (!picked(pressed))
@@ -350,6 +361,17 @@ static void menu_page(uint32_t pressed)
 			break;
 		case MENU_EXIT:
 			console.quit = true;
+			break;
+		case MENU_SNOW_PARK:
+			if (console_lan_playing())
+				break;    /* (hidden in a LAN game) */
+			/* LEVEL SELECT's game in area 2 (the street, the host stage of the custom one), as level_select_page starts it */
+			console.level_select = true;
+			console.level_area = 2;
+			console.ronin = false;
+			console.boss_rush = false;
+			custom_stage_start(CUSTOM_STAGE_SNOW_PARK);
+			choose_turtle(MODE_SPLINTER_WAY);
 			break;
 	}
 }
@@ -1010,7 +1032,12 @@ static void choice_page(const uint32_t player_pressed[CONSOLE_PLAYERS])
 			else
 			{
 				free_play = 0u;
-				if (console.level_select)
+				if (custom_stage_current() != NULL)
+				{
+					console.level_select = false;
+					open_page(PAGE_MENU, MENU_SNOW_PARK);    /* (SNOWY CENTRAL PARK came from the menu) */
+				}
+				else if (console.level_select)
 					open_page(PAGE_LEVEL_SELECT, LEVEL_START);
 				else if (console.mode == MODE_SPLINTER_WAY)
 					open_page(PAGE_SPLINTER_WAY, WAY_NORMAL);
@@ -1122,7 +1149,7 @@ void menu_frame(uint32_t pressed, const uint32_t player_pressed[CONSOLE_PLAYERS]
 	}
 	switch (page)
 	{
-		case PAGE_MENU: lines = MENU_ITEMS; break;
+		case PAGE_MENU: lines = menu_lines(); break;
 		case PAGE_SPLINTER_WAY: lines = WAY_ITEMS; break;
 		case PAGE_LEVEL_SELECT: lines = LEVEL_ITEMS; break;
 		case PAGE_OPTIONS: lines = OPTION_ITEMS; break;
@@ -1628,7 +1655,7 @@ void menu_overlay(console_picture *frame)
 			if (!logo_in())
 				return;
 			if (console.page == PAGE_MENU)
-				list(menu_items, MENU_ITEMS, MENU_Y);
+				list(menu_items, menu_lines(), MENU_Y);
 			else
 				list(way_items, WAY_ITEMS, MENU_Y);
 			draw_small_letters_centred(frame, SIGNATURE_Y, SIGNATURE);
@@ -1676,6 +1703,7 @@ void menu_overlay(console_picture *frame)
    choice, its first player the host's (the room's first device: player 1), the others coming in with START */
 void menu_power_on(bool lan_game)
 {
+	custom_stage_stop();
 	song = 0u;
 	song_frames = 0;
 	sound_song = sound_effect = sound_voice = 0;
