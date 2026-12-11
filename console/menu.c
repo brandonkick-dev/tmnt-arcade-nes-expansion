@@ -1482,7 +1482,7 @@ static void controls_overlay(void)
 		draw_game_letters_centred(target, CONTROLS_BOTTOM_Y, 1, GAME_LETTERS_OWN, "PRESS A KEY OR BUTTON");
 		return;
 	}
-	snprintf(value, sizeof(value), "< PLAYER %d >", controls_player + 1);    /* (LEFT and RIGHT: players 1-4) */
+	snprintf(value, sizeof(value), "< PLAYER %d >", (controls_player & 3) + 1);    /* (LEFT and RIGHT: players 1-4) */
 	draw_game_letters_centred(target, CONTROLS_PLAYER_Y, 1,
 		console.choice == CONTROLS_PLAYER ? CHOSEN_COLOUR : GAME_LETTERS_OWN, value);
 	for (int control = 0; control < CONTROLS; control++)
