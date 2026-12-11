@@ -1,0 +1,59 @@
+#include "stages/stage_snow_park.h"
+
+/* Waves: (trigger camera x, enemies) */
+static const struct { fx_t trigger_x; uint8_t count; } waves[] = {
+    { FX(256),  3 },
+    { FX(896),  4 },
+    { FX(1536), 5 },
+};
+
+void snow_park_reset(snow_park_state *s) {
+    s->camera_x = 0;
+    s->next_wave = 0;
+    s->enemies_alive = 0;
+}
+
+int snow_park_step(snow_park_state *s, fx_t wanted_dx) {
+    const custom_stage_def *def = stage_registry_find(CUSTOM_STAGE_SNOW_PARK);
+    if (!def) return SNOW_PARK_NO_WAVE;
+
+    /* If enemies are alive, camera does not move */
+    if (s->enemies_alive > 0) {
+        return SNOW_PARK_NO_WAVE;
+    }
+
+    /* Add wanted_dx if positive (camera never goes back) */
+    if (wanted_dx > 0) {
+        s->camera_x += wanted_dx;
+    }
+
+    /* Clamp to registry bounds */
+    s->camera_x = fx_clamp(s->camera_x, def->camera_min_x, def->camera_max_x);
+
+    /* Check if a wave triggers */
+    while (s->next_wave < SNOW_PARK_WAVES) {
+        if (s->camera_x >= waves[s->next_wave].trigger_x) {
+            s->camera_x = waves[s->next_wave].trigger_x;
+            s->enemies_alive = waves[s->next_wave].count;
+            int idx = s->next_wave;
+            s->next_wave++;
+            return idx;
+        }
+        break;
+    }
+
+    return SNOW_PARK_NO_WAVE;
+}
+
+void snow_park_enemy_defeated(snow_park_state *s) {
+    if (s->enemies_alive > 0) {
+        s->enemies_alive--;
+    }
+}
+
+fx_t snow_park_apply_ice(fx_t speed, fx_t input_accel) {
+    if (input_accel == 0) {
+        return fx_toward_zero(speed, SNOW_ICE_DECEL);
+    }
+    return fx_clamp(speed + input_accel, -SNOW_MAX_SPEED, SNOW_MAX_SPEED);
+}
