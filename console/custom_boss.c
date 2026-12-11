@@ -25,6 +25,7 @@
 #include "tmnt/machine.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #define TURTLE_SLOTS        4
 #define SCENE_PLAY          4u       /* the game's scene of its play */
@@ -354,9 +355,15 @@ void custom_boss_leave(void)
 void custom_boss_describe(char *text, size_t size)
 {
 	const custom_stage_ops *ops = custom_stage_ops_current();
+	size_t length;
 
-	if (ops != NULL && ops->boss != NULL)
-		ops->boss->describe(text, size);
-	else if (size > 0)
+	if (size > 0)
 		text[0] = '\0';
+	if (ops == NULL)
+		return;
+	if (ops->boss != NULL)
+		ops->boss->describe(text, size);
+	length = strlen(text);
+	if (ops->describe != NULL && length + 1 < size)    /* (the stage's own: its waves, after the boss's) */
+		ops->describe(text + length, size - length);
 }

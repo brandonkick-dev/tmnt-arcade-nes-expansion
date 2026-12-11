@@ -3,6 +3,8 @@
 
     check_stage.py HEADLESS ASSETS SOURCE_DIR WORK_DIR
 
+0b. The Dojo's three waves hold and release the camera, which stops at 960 (WIDE 0 and 3).
+
 0. HIGH-TECH DOJO from the menu (the last item) starts custom stage 102 in area 8; after a quit the level select has its
    own area back (Bolt 03 Task 3.10).
 
@@ -36,12 +38,14 @@ SKIP = 77
 SNOW_PEN = (82, 90, 115)    # snow_art_palette[1], RGB555 14698
 
 
-def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False):
+def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False, wide=None):
     out = os.path.join(work, name)
     os.makedirs(out, exist_ok=True)
     cmd = [headless, "--assets", assets, "--actions", os.path.join(source, "tests", actions),
            "--script", script or os.path.join(source, "tests", "console", "skip_intro.txt"), "--frames", str(frames),
            "--video-dump"] + [str(n) for n in dumps] + ["--video-dir", out]
+    if wide is not None:    # (WIDE 0..3: the picture's width)
+        cmd += ["--wide", str(wide)]
     if hashes:    # (the state and the picture of every frame, to compare two runs)
         cmd += ["--hashes", os.path.join(out, "state.hashes"), "--video-hashes", os.path.join(out, "video.hashes")]
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
@@ -90,6 +94,17 @@ def main():
         failures.append("after the Dojo and a quit: not area 2 with no stage on: " + gone.get(3300, "?"))
     if np.abs(shown_dojo[3300][wall] - normal[3300][wall]).max() != 0:
         failures.append("area 2 after the Dojo is not the street's picture")
+
+    # the Dojo's waves and scroll lock, a turtle that walks right and attacks (the Snow Park's script), in WIDE 0 and 3:
+    # wave 1 (4 Foot soldiers) holds the camera at 160, wave 3 at 800, and after it the camera stops at 960 (the Technodrome's
+    # lift, from 1024, never runs); the camera never passes 960
+    for wide in (0, 3):
+        waves, _ = run(headless, assets, source, work, f"dojo_waves{wide}", "custom/dojo.actions", 9000,
+                       [2500, 6000, 9000], os.path.join(source, "tests", "console", "snow_park_play.txt"), wide=wide)
+        for frame, want in ((2500, r"dojo wave 1 alive [1-4] camera 160$"), (6000, r"dojo wave 3 alive [1-6] camera 800$"),
+                            (9000, r"dojo wave 3 alive 0 camera 960$")):
+            if not re.search(want, waves.get(frame, "").strip()):
+                failures.append(f"Dojo waves in WIDE {wide}, frame {frame}: expected /{want}/: " + waves.get(frame, "?"))
 
     # the fight, as committed (tests/console/snow_park*.txt: the menu to Tora's defeat), run twice: the same hashes
     fight_script = os.path.join(source, "tests", "console", "snow_park_play.txt")

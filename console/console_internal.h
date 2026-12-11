@@ -240,6 +240,7 @@ typedef struct
 	int32_t (*camera_limit)(void);           /* furthest the camera may scroll, from the origin */
 	int32_t (*slide)(int32_t *speed, int32_t walked_dx);    /* NULL: no ice */
 	void (*host_quiet)(void);                /* the host's own events switched off, each frame of the play */
+	void (*describe)(char *text, size_t size);    /* NULL, or ', ...' for console_describe (the test's view) */
 	const custom_art_set *art;
 	const custom_map_def *map;
 	const custom_boss_ops *boss;

@@ -10,8 +10,11 @@
 
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "stages/snow_park_map.h"
+#include "stages/stage_dojo.h"
 #include "stages/stage_snow_park.h"
 #include "game.h"
+
+#include <stdio.h>
 
 #include "tora_art.h"
 #include "snow_art.h"
@@ -91,12 +94,64 @@ static const custom_map_def park_map = {
 	park_build_blocks, park_build_map,
 };
 
+/* ---- Stage 102: HIGH-TECH DOJO (the Technodrome's area 8) ---- */
+
+static dojo_state dojo;
+
+static void dojo_op_reset(void)
+{
+	dojo_reset(&dojo);
+}
+
+static unsigned dojo_op_wave_step(int32_t camera)
+{
+	return dojo_step(&dojo, (fx_t)camera - dojo.camera_x) != DOJO_NO_WAVE ? dojo.enemies_alive : 0u;
+}
+
+static void dojo_op_enemy_defeated(void)
+{
+	dojo_enemy_defeated(&dojo);
+}
+
+static unsigned dojo_op_enemies_alive(void)
+{
+	return dojo.enemies_alive;
+}
+
+static bool dojo_op_waves_done(void)
+{
+	return dojo.next_wave >= DOJO_WAVES;
+}
+
+static int32_t dojo_op_camera_limit(void)
+{
+	return dojo_camera_limit(&dojo);
+}
+
+/* The Technodrome's lift stays off (the camera is held under its trigger too): no layer step runs */
+static void dojo_host_quiet(void)
+{
+	layers_step = 0u;
+}
+
+static void dojo_describe(char *text, size_t size)
+{
+	snprintf(text, size, ", dojo wave %u alive %u camera %d", (unsigned)dojo.next_wave, (unsigned)dojo.enemies_alive,
+		(int)(dojo.camera_x >> 8));
+}
+
 static const custom_stage_ops stages[] = {
 	{
 		CUSTOM_STAGE_SNOW_PARK,
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
-		snow_park_slide, park_host_quiet,
+		snow_park_slide, park_host_quiet, NULL,
 		&park_art, &park_map, &tora_boss_ops,
+	},
+	{
+		CUSTOM_STAGE_DOJO,
+		dojo_op_reset, dojo_op_wave_step, dojo_op_enemy_defeated, dojo_op_enemies_alive, dojo_op_waves_done,
+		dojo_op_camera_limit, NULL, dojo_host_quiet, dojo_describe,
+		NULL, NULL, NULL,    /* (art, map and boss: Tasks 3.12-3.14) */
 	},
 };
 
