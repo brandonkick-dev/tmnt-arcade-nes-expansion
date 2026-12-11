@@ -1,0 +1,94 @@
+#include "boss_tora.h"
+
+static void tora_set_mode(boss_tora *t, uint8_t mode) {
+    t->mode = mode;
+    t->timer = 0;
+}
+
+void tora_init(boss_tora *t, fx_t x, fx_t y) {
+    t->pos_x = x;
+    t->pos_y = y;
+    t->pos_height = 0;
+    t->vel_x = 0;
+    t->vel_height = 0;
+    t->breath_x = 0;
+    t->breath_vel_x = 0;
+    t->timer = 0;
+    t->mode = TORA_IDLE;
+    t->health = TORA_MAX_HEALTH;
+    t->attacks_done = 0;
+    t->breath_live = 0;
+    t->facing = -1;
+}
+
+void tora_update(boss_tora *t, fx_t target_x) {
+    t->timer++;
+
+    switch (t->mode) {
+    case TORA_IDLE:
+        if (t->timer >= TORA_IDLE_FRAMES) {
+            tora_set_mode(t, TORA_PATROL_WALK);
+        }
+        break;
+
+    case TORA_PATROL_WALK:
+        if (t->facing == -1) {
+            t->facing = (target_x > t->pos_x) ? 1 : -1;
+        }
+        if (t->facing == 1) {
+            if (t->pos_x < target_x) {
+                t->pos_x += TORA_WALK_SPEED;
+                if (t->pos_x > target_x) {
+                    t->pos_x = target_x;
+                }
+            }
+        } else {
+            if (t->pos_x > target_x) {
+                t->pos_x -= TORA_WALK_SPEED;
+                if (t->pos_x < target_x) {
+                    t->pos_x = target_x;
+                }
+            }
+        }
+        if (t->timer >= TORA_PATROL_FRAMES) {
+            tora_set_mode(t, TORA_IDLE);
+        }
+        break;
+
+    case TORA_HURT:
+        if (t->timer >= TORA_HURT_FRAMES) {
+            tora_set_mode(t, TORA_IDLE);
+        }
+        break;
+
+    case TORA_LEAP_ATTACK:
+    case TORA_ICE_BREATH_PROJ:
+        break;
+
+    case TORA_DEFEATED:
+        break;
+    }
+}
+
+bool tora_take_hit(boss_tora *t, uint8_t damage) {
+    if (t->mode == TORA_HURT || t->mode == TORA_DEFEATED) {
+        return false;
+    }
+
+    if (t->health > damage) {
+        t->health -= damage;
+    } else {
+        t->health = 0;
+    }
+
+    t->pos_height = 0;
+    t->breath_live = 0;
+
+    if (t->health == 0) {
+        tora_set_mode(t, TORA_DEFEATED);
+    } else {
+        tora_set_mode(t, TORA_HURT);
+    }
+
+    return true;
+}
