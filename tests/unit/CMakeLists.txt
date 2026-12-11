@@ -1,12 +1,4 @@
 # unit tests of the custom gameplay modules: no ROM, no assets, no SDL
-file(GLOB_RECURSE TMNT_CUSTOM_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/custom/*.c)
-if(TMNT_CUSTOM_SOURCES)
-	add_library(tmnt_custom STATIC ${TMNT_CUSTOM_SOURCES})
-	target_include_directories(tmnt_custom PUBLIC ${CMAKE_SOURCE_DIR}/custom)
-	if(NOT MSVC)
-		target_compile_options(tmnt_custom PRIVATE -ffreestanding -Wall -Wextra -Werror)
-	endif()
-endif()
 
 file(GLOB TMNT_UNIT_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_*.c)
 foreach(source IN LISTS TMNT_UNIT_TESTS)

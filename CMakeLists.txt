@@ -144,13 +144,22 @@ if(TMNT_DECOMPILED AND TMNT_SOUND_PROGRAM)
 	# frames as pictures). It writes its menus with Kenney Mini, font.bmp beside it, and shows the ChevimanPorts
 	# splash after its Konami presentation, chevimanports.bmp beside it too (console/art, sunset-port's)
 	file(GLOB TMNT_CONSOLE_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/console/*.c)
+# Add custom gameplay library
+file(GLOB_RECURSE TMNT_CUSTOM_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/custom/*.c)
+if(TMNT_CUSTOM_SOURCES)
+    add_library(tmnt_custom STATIC ${TMNT_CUSTOM_SOURCES})
+    target_include_directories(tmnt_custom PUBLIC ${CMAKE_SOURCE_DIR}/custom)
+    if(NOT MSVC)
+        target_compile_options(tmnt_custom PRIVATE -ffreestanding -Wall -Wextra -Werror)
+    endif()
+endif()
 	add_library(tmnt_console_game STATIC runtime/src/game_program.c runtime/src/tasks.c runtime/src/board_game.c
 		runtime/src/game.c runtime/src/assets_pack.c ${TMNT_DECOMPILED} ${TMNT_CONSOLE_SOURCES})
 	target_include_directories(tmnt_console_game PUBLIC runtime/include ${TMNT_DECOMPILED_DIR} console)
 	# (TMNT's OPTIONS shows it: the CI's testing branch adds -TEST<its run>, TMNT_VERSION_SUFFIX in the environment)
 	target_compile_definitions(tmnt_console_game PUBLIC TMNT_CONSOLE
 		TMNT_VERSION="${PROJECT_VERSION}$ENV{TMNT_VERSION_SUFFIX}")
-	target_link_libraries(tmnt_console_game PUBLIC tmnt_runtime tmnt_sound)
+	target_link_libraries(tmnt_console_game PUBLIC tmnt_runtime tmnt_sound tmnt_custom)
 	# The LAN game (guideline 20): arcade-lan, a repository of its own (lan/, or ARCADE_LAN_DIR where it is): without
 	# it the menu has no LAN
 	set(ARCADE_LAN_DIR ${CMAKE_SOURCE_DIR}/lan CACHE PATH "arcade-lan's sources, for TMNT's LAN game")
