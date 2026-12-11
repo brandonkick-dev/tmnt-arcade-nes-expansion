@@ -198,6 +198,13 @@ void draw_power_on(void);
 void custom_glue_area_start(void);
 void custom_glue_spawn(void);
 void custom_glue_after_turtles(void);
+bool custom_glue_active(void);    /* the custom stage is on and its play is running */
+
+/* The custom stage's boss, Tora (custom_boss.c): reset as the area starts, updated each spawn_enemies frame once
+   'ready', drawn at the end of draw_sprites */
+void custom_boss_reset(void);
+void custom_boss_update(bool ready);
+void custom_boss_draw(void);
 void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */
 
 /* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers

@@ -917,6 +917,7 @@ static uint32_t draw_sprites_wide(uint32_t object)
 uint32_t draw_sprites(uint32_t object)
 {
 	object = draw_sprites_wide(object);
+	custom_boss_draw();    /* (Tora's picture, in free entries: custom_boss.c) */
 	custom_art_palettes();
 	return object;
 }

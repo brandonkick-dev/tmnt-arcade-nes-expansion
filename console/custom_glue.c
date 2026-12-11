@@ -38,6 +38,12 @@ static bool snow_park_on(void)
 		&& stage == def->host_stage;
 }
 
+/* The custom stage is on and its play is running (custom_boss.c draws Tora only then) */
+bool custom_glue_active(void)
+{
+	return snow_park_on() && scene == SCENE_PLAY;
+}
+
 /* start_area_layers, once the game has set the area's layers: the stage's state back to its start */
 void custom_glue_area_start(void)
 {
@@ -49,6 +55,7 @@ void custom_glue_area_start(void)
 	soldier_record = 0;
 	tracked_count = 0;
 	pending_spawns = 0;
+	custom_boss_reset();
 	custom_art_load();    /* (put back where custom_stage_stop is called) */
 }
 
@@ -136,6 +143,9 @@ void custom_glue_spawn(void)
 		else
 			pending_spawns = park.enemies_alive;
 	}
+	/* (the waves all beaten and the camera at the stage's end: Tora) */
+	custom_boss_update(park.next_wave >= SNOW_PARK_WAVES && park.enemies_alive == 0 && pending_spawns == 0
+		&& (fx_t)(LAYER(LAYER_B)->x - origin) >= snow_park_camera_limit(&park));
 }
 
 /* turtle_run_all, after the turtles' run: the street's later scroll segments never begin (segment 0 again), the
