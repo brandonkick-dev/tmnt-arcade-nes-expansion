@@ -31,7 +31,6 @@ bool hitbox_overlap(hit_pos attacker, bool flipped, hit_attack a, hit_pos target
     int32_t d = (int32_t)(attacker.height + a.y) - target.height;
     if (d >= 0) {
         return d <= (int32_t)(a.height + b.height);
-    } else {
-        return -d <= (int32_t)(a.height + b.height);
     }
+    return -d <= (int32_t)a.height;
 }
