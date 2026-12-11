@@ -1,9 +1,15 @@
-/* Test for snow_park_slide (Ice slide).
+/* Tests for snow_park_camera_limit and snow_park_slide.
 
-   Rules from BOLT_PLAN:
+   Camera limit rules from BOLT_PLAN:
+   - After reset it is FX(256)
+   - After stepping into wave 0 it is FX(256)
+   - After defeating all 3 it is FX(896)
+   - After all three waves are beaten it is FX(2048)
+
+   Ice slide rules from BOLT_PLAN:
    - Speed 0, walk 0x200: returns 0, speed 0x200
-   - Then walk 0: should decelerate -0x10 per frame
-   - After 31 more calls (decay of 31*0x10 = 0x310), speed reaches 0 and stays 0
+   - Then walk 0: returns 0x1F0
+   - After 31 more calls it returns 0 and stays 0
    - Walk -0x500 sets speed -0x300 (clamped)
 */
 
@@ -32,10 +38,6 @@ static void check_fxf(fx_t got, fx_t expected, const char *msg) {
         printf("FAIL: %s (got 0x%X (%d), expected 0x%X (%d))\n", msg, (unsigned)got, (int)got, (unsigned)expected, (int)expected);
         failed++;
     }
-}
-
-static void check_slide_int(fx_t *speed, fx_t walk, const char *msg) {
-    return;  /* placeholder - use direct asserts below */
 }
 
 int main(void) {
@@ -109,6 +111,9 @@ int main(void) {
     }
     /* From 0x1F0, decay by 0x10 each frame for 31 frames: 0x1F0 - 31*0x10 = 0 */
     check_fxf(slide_speed, 0, "speed reaches 0 after decay");
+    check_fxf(ret, 0, "31st call returns 0");
+    check_fxf(snow_park_slide(&slide_speed, 0), 0, "further call still returns 0");
+    check_fxf(slide_speed, 0, "speed stays 0");
 
     /* Test 4: Walk -0x500 -> sets speed -0x300 (clamped) */
     slide_speed = 0;
