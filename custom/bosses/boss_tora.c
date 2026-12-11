@@ -51,6 +51,49 @@ void tora_update(boss_tora *t, fx_t target_x) {
             }
         }
         if (t->timer >= TORA_PATROL_FRAMES) {
+            if ((t->attacks_done & 1) == 0) {
+                /* Even attacks_done -> leap attack */
+                t->mode = TORA_LEAP_ATTACK;
+                t->timer = 0;
+                t->vel_height = TORA_LEAP_VELOCITY;
+                t->vel_x = (target_x > t->pos_x ? 1 : -1)
+                           * ((target_x > t->pos_x
+                               ? target_x - t->pos_x
+                               : t->pos_x - target_x)
+                              / 48);
+                t->pos_height = 0;
+            } else {
+                /* Odd attacks_done -> ice breath */
+                t->mode = TORA_ICE_BREATH_PROJ;
+                t->timer = 0;
+                t->breath_live = 0;
+            }
+        }
+        break;
+
+    case TORA_LEAP_ATTACK:
+        t->pos_x += t->vel_x;
+        t->pos_height += t->vel_height;
+        t->vel_height -= TORA_GRAVITY;
+        if (t->pos_height <= 0) {
+            t->pos_height = 0;
+            t->attacks_done++;
+            tora_set_mode(t, TORA_IDLE);
+        }
+        break;
+
+    case TORA_ICE_BREATH_PROJ:
+        if (t->breath_live) {
+            t->breath_x += t->breath_vel_x;
+        }
+        if (t->timer == TORA_BREATH_SPAWN_FRAME) {
+            t->breath_live = 1;
+            t->breath_x = t->pos_x;
+            t->breath_vel_x = t->facing * TORA_BREATH_SPEED;
+        }
+        if (t->timer >= TORA_BREATH_FRAMES) {
+            t->breath_live = 0;
+            t->attacks_done++;
             tora_set_mode(t, TORA_IDLE);
         }
         break;
@@ -59,10 +102,6 @@ void tora_update(boss_tora *t, fx_t target_x) {
         if (t->timer >= TORA_HURT_FRAMES) {
             tora_set_mode(t, TORA_IDLE);
         }
-        break;
-
-    case TORA_LEAP_ATTACK:
-    case TORA_ICE_BREATH_PROJ:
         break;
 
     case TORA_DEFEATED:
