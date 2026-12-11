@@ -1,0 +1,7 @@
+# tmnt_console_headless --actions: the menu's SNOWY CENTRAL PARK (the last line: UP wraps to it) and its turtle choice.
+# Run with --script tests/console/snow_park_play.txt --frames 9800: the stage to Tora's defeat and back on the menu
+# (a run of two players needs more: see tests/custom/check_stage.py)
+200 accept
+500 up
+510 accept
+800 accept
