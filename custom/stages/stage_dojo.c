@@ -1,0 +1,93 @@
+#include "stages/stage_dojo.h"
+
+/* Waves: (trigger camera x, enemies) - Foot soldiers at stages 4, 5, 6 */
+static const struct { fx_t trigger_x; uint8_t count; } dojo_waves[] = {
+    { FX(160),  4 },
+    { FX(480),  5 },
+    { FX(800),  6 },
+};
+
+void dojo_reset(dojo_state *s) {
+    s->camera_x = 0;
+    s->next_wave = 0;
+    s->enemies_alive = 0;
+    s->clock = 0;
+    s->host_stage = 1;   /* registry fallback for snow park -> dojo */
+}
+
+int dojo_step(dojo_state *s, fx_t wanted_dx) {
+    const custom_stage_def *def = stage_registry_find(CUSTOM_STAGE_DOJO);
+    if (!def) return DOJO_NO_WAVE;
+
+    /* If enemies are alive, camera does not move */
+    if (s->enemies_alive > 0) {
+        return DOJO_NO_WAVE;
+    }
+
+    /* Add wanted_dx if positive (camera never goes back) */
+    if (wanted_dx > 0) {
+        s->camera_x += wanted_dx;
+    }
+
+    /* Clamp to registry bounds */
+    s->camera_x = fx_clamp(s->camera_x, def->camera_min_x, def->camera_max_x);
+
+    /* Check if a wave triggers */
+    while (s->next_wave < DOJO_WAVES) {
+        if (s->camera_x >= dojo_waves[s->next_wave].trigger_x) {
+            s->camera_x = dojo_waves[s->next_wave].trigger_x;
+            s->enemies_alive = dojo_waves[s->next_wave].count;
+            s->clock = 0;  /* Reset hazard clock when wave starts */
+            int idx = s->next_wave;
+            s->next_wave++;
+            return idx;
+        }
+        break;
+    }
+
+    return DOJO_NO_WAVE;
+}
+
+void dojo_enemy_defeated(dojo_state *s) {
+    if (s->enemies_alive > 0) {
+        s->enemies_alive--;
+    }
+}
+
+fx_t dojo_camera_limit(const dojo_state *s) {
+    if (s->enemies_alive > 0) {
+        return s->camera_x;
+    }
+    if (s->next_wave < DOJO_WAVES) {
+        return dojo_waves[s->next_wave].trigger_x;
+    }
+    /* All waves defeated: registry camera_max_x is the limit. */
+    const custom_stage_def *def = stage_registry_find(CUSTOM_STAGE_DOJO);
+    if (def != NULL) {
+        return def->camera_max_x;
+    }
+    /* Fallback if registry is unavailable (e.g. unit tests without the registry). */
+    return FX(960);
+}
+
+void dojo_hazard_tick(dojo_state *s) {
+    s->clock = (s->clock + 1) % DOJO_HAZARD_PERIOD;
+}
+
+dojo_hazard_phase dojo_hazard_phase_now(const dojo_state *s) {
+    uint16_t clock = s->clock;
+    if (clock < 40) {
+        return DOJO_HAZARD_OFF;
+    } else if (clock < 80) {
+        return DOJO_HAZARD_WARN;
+    } else {
+        return DOJO_HAZARD_LIVE;
+    }
+}
+
+/* Hazard zones: [FX(352), FX(448)) and [FX(704), FX(800)) */
+/* 96 px wide strips, columns 11-13 and 22-24 of 32 px tiles */
+bool dojo_hazard_at(fx_t stage_x) {
+    return (stage_x >= FX(352) && stage_x < FX(448)) ||
+           (stage_x >= FX(704) && stage_x < FX(800));
+}

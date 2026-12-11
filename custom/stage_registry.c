@@ -11,8 +11,8 @@ static const custom_stage_def stages[] = {
     },
     {
         CUSTOM_STAGE_DOJO,
-        1,                          /* borrows stage 1 (apartment) */
-        FX(0),  FX(1536),
+        8,                          /* borrows stage 8 (technodrome) */
+        FX(0),  FX(960),
         FX(24), FX(104),
         "HIGH-TECH DOJO"
     },

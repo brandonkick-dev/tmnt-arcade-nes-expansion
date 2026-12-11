@@ -25,9 +25,9 @@ int main(void) {
     s = stage_registry_find(CUSTOM_STAGE_DOJO);
     CHECK(s != NULL);
     CHECK(s->custom_id == CUSTOM_STAGE_DOJO);
-    CHECK(s->host_stage == 1);
+    CHECK(s->host_stage == 8);  /* borrows technodrome */
     CHECK(s->camera_min_x == FX(0));
-    CHECK(s->camera_max_x == FX(1536));
+    CHECK(s->camera_max_x == FX(960));
     CHECK(s->floor_top_y == FX(24));
     CHECK(s->floor_bottom_y == FX(104));
     CHECK(s->title != NULL);
