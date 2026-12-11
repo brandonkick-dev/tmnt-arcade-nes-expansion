@@ -916,6 +916,7 @@ static uint32_t draw_sprites_wide(uint32_t object)
    frame, so they go after its logic (custom_art.c) */
 uint32_t draw_sprites(uint32_t object)
 {
+	custom_boss_hits();    /* (before the game draws: custom_boss.c) */
 	object = draw_sprites_wide(object);
 	custom_boss_draw();    /* (Tora's picture, in free entries: custom_boss.c) */
 	custom_art_palettes();

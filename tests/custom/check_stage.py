@@ -8,6 +8,9 @@
 2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
    played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back).
 
+3. The whole stage: a turtle that walks right and attacks clears the three waves, Tora comes in, is beaten, the area
+   ends and the game ends on the menu with the stage off (the menu at frame 9750, a fight at 9400).
+
 Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
 """
 import os
@@ -21,11 +24,11 @@ SKIP = 77
 SNOW_PEN = (82, 90, 115)    # snow_art_palette[1], RGB555 14698
 
 
-def run(headless, assets, source, work, name, actions, frames, dumps):
+def run(headless, assets, source, work, name, actions, frames, dumps, script=None):
     out = os.path.join(work, name)
     os.makedirs(out, exist_ok=True)
     cmd = [headless, "--assets", assets, "--actions", os.path.join(source, "tests", "custom", actions),
-           "--script", os.path.join(source, "tests", "console", "skip_intro.txt"), "--frames", str(frames),
+           "--script", script or os.path.join(source, "tests", "console", "skip_intro.txt"), "--frames", str(frames),
            "--video-dump"] + [str(n) for n in dumps] + ["--video-dir", out]
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if done.returncode != 0:
@@ -62,6 +65,18 @@ def main():
     wall = (slice(40, 110), slice(0, 300))
     if np.abs(shown[3300][wall] - normal[3300][wall]).max() != 0:
         failures.append("area 2 after the stage is not the street's picture: the stage's art or map was left behind")
+
+    # the fight: jump to skip the intro, walk right, attack every half second until Tora is beaten (about frame 9700)
+    script = os.path.join(work, "fight.script")
+    with open(script, "w") as out:
+        out.write("900 press jump1 2\n1300 hold right1\n")
+        out.writelines(f"{frame} press attack1 2\n" for frame in range(1400, 9700, 30))
+        out.write("9700 release right1\n")
+    fight, _ = run(headless, assets, source, work, "fight", "stage.actions", 9800, [9400, 9750], script)
+    if "custom stage 101" not in fight.get(9400, "") or "page game" not in fight.get(9400, ""):
+        failures.append("the fight: not in the stage's play at frame 9400: " + fight.get(9400, "?"))
+    if "page menu" not in fight.get(9750, "") or "custom stage" in fight.get(9750, ""):
+        failures.append("the fight: Tora's defeat did not end the game on the menu with the stage off: " + fight.get(9750, "?"))
 
     for failure in failures:
         print("FAIL:", failure)

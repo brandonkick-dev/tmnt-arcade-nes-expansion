@@ -327,6 +327,7 @@ void console_controls(const uint8_t pressed[CONSOLE_PLAYERS], uint8_t starts)
 
 	console_keep_sprites();
 	level_select_frame();
+	custom_boss_leave();    /* (a custom stage's end: the menu again, custom_boss.c) */
 	ronin_frame();
 	if (arcade_test)
 	{

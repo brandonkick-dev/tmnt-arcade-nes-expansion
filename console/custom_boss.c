@@ -7,6 +7,11 @@
  *    (custom_boss_draw: his pose's cells are the art custom_art.c loaded, bank 8). He keeps the engine's world
  *    coordinates (the objects' x and y, 24.8); a live turtle's screen position gives his.
  *
+ *    The hits both ways are ours too (custom_boss_hits, before the game draws): the turtles' attack frames against his
+ *    body, and his leap and breath against theirs, by custom/entities/hitbox.c, the game's own formula; a turtle he
+ *    hits is put into its hit routine as check_attacks puts one. When he is defeated the area is let end (last_segment),
+ *    and once it has, the game ends and the console returns to its menu (custom_boss_leave).
+ *
  *    He does not depth-sort against the turtles (a free entry's priority is whatever it was preset to) and has no
  *    shadow: accepted limits (SPIKE_02_BOSS).
  */
@@ -14,11 +19,13 @@
 
 #include "bosses/boss_tora.h"
 #include "bosses/tora_sprite.h"
+#include "entities/hitbox.h"
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "game.h"
 #include "tmnt/machine.h"
 
 #define TURTLE_SLOTS        4
+#define SCENE_PLAY          4u       /* the game's scene of its play */
 #define SPRITE_ENTRY_BYTES  8u
 #define SPRITE_ENTRIES      (TMNT_SPRITE_RAM_SIZE / SPRITE_ENTRY_BYTES)
 #define SPRITE_ACTIVE       0x80u
@@ -30,12 +37,36 @@
 #define ARENA_RIGHT         ((96 + 320 - 32) << 8)
 #define START_X             (ARENA_RIGHT - (16 << 8))    /* (at the right of the screen) */
 
+#define BODY_HALF_WIDTH     24       /* Tora's body */
+#define BODY_HEIGHT         56
+#define BODY_DEPTH          8
+#define LEAP_DANGER_HEIGHT  32       /* his leap hurts while he falls below this */
+#define DEFEATED_FRAMES     120      /* defeated this long, the area may end */
+#define LEAVE_WAIT_FRAMES   900      /* the area's end waited for this long at most before the game is ended anyway */
+#define TURTLE_HIT_FLAG     8u       /* a turtle's attack that landed */
+#define TURTLE_HITTABLE     2u
+#define TURTLE_ATTACKING    4u
+#define TURTLE_FACING_LEFT  0x40u
+#define HIT_ROUTINE         4u       /* a turtle's hit routine */
+#define LEAP_DAMAGE        3         /* of a turtle's 3 per bar */
+#define BREATH_DAMAGE      1
+#define LEAP_REACTION      4u        /* knocked down */
+#define BREATH_REACTION    2u        /* a stagger */
+#define ATTACKER_OBJECT    49u       /* the object turtle_hit reads its hit sound from (an unused slot's) */
+#define KNOCK_RIGHT        0x80u     /* the hit's top bit set throws the turtle right, clear left, whichever way it faces (turtle_hit) */
+
 static boss_tora tora;
 static bool present;
+static unsigned defeated_frames;
+static bool area_end_seen;            /* the game has marked the area beaten */
+static unsigned leave_frames;
 
 void custom_boss_reset(void)
 {
 	present = false;
+	defeated_frames = 0;
+	area_end_seen = false;
+	leave_frames = 0;
 }
 
 /* The nearest live turtle to 'x' (24.8): its object, or 0 */
@@ -79,6 +110,8 @@ void custom_boss_update(bool ready)
 		present = true;
 	}
 	tora_update(&tora, (fx_t)OBJECT(turtle)->x);
+	if (tora.mode == TORA_DEFEATED && ++defeated_frames >= DEFEATED_FRAMES)
+		last_segment = 0xFFu;    /* (the street's area clear, check_cleared_street, ends the area with no enemy left) */
 }
 
 /* The first sprite entry from 'from' that is not in use, or SPRITE_ENTRIES */
@@ -117,4 +150,125 @@ void custom_boss_draw(void)
 	next = put_picture(0, turtle, (fx_t)tora.pos_x, (fx_t)tora.pos_height, tora_pose(&tora));
 	if (tora.breath_live && next < SPRITE_ENTRIES)
 		put_picture(next, turtle, (fx_t)tora.breath_x, (fx_t)tora.pos_height, TORA_POSE_PUFF);
+}
+
+/* Tora's world position (24.8 x, y) on the screen as a live turtle shows its own: the pixels */
+static void screen_position(uint32_t turtle, fx_t x, int *screen_x, int *screen_y)
+{
+	*screen_x = (int)OBJECT(turtle)->screen_x - (int)(OBJECT(turtle)->x >> 8) + (int)(x >> 8);
+	*screen_y = (int)((OBJECT(turtle)->screen_y & 0xFF00u) | (((uint32_t)tora.pos_y >> 8) & 0xFFu));
+}
+
+/* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health */
+static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
+{
+	OBJECT(turtle)->flags &= (uint8_t)~TURTLE_HITTABLE;
+	OBJECT(turtle)->hit_routine = (uint16_t)(((uint32_t)OBJECT(turtle)->routine << 8u) | OBJECT(turtle)->state);
+	OBJECT(turtle)->routine = HIT_ROUTINE;
+	OBJECT(turtle)->state = 0u;
+	OBJECT(turtle)->turtle.hit_by = OBJECT_ADDRESS(ATTACKER_OBJECT);
+	OBJECT(turtle)->hit = (uint8_t)(reaction | (thrown_right ? KNOCK_RIGHT : 0u));
+	OBJECT(turtle)->health = OBJECT(turtle)->health > damage ? (uint8_t)(OBJECT(turtle)->health - damage) : 0u;
+}
+
+/* One of Tora's attacks against the turtles: the first it reaches is hurt (as check_attacks does: one a frame) */
+static void attack_turtles(hit_attack attack, fx_t x, uint8_t reaction, uint8_t damage, uint32_t reference)
+{
+	int screen_x, screen_y;
+
+	screen_position(reference, x, &screen_x, &screen_y);
+	for (uint32_t slot = 0; slot < TURTLE_SLOTS; slot++)
+	{
+		const uint32_t turtle = OBJECT_ADDRESS(slot);
+		const uint32_t box = body_boxes_ADDRESS + (int16_t)ANIMATION_FRAME(OBJECT(turtle)->frame)->body_box;
+		hit_pos from, at;
+		hit_body body;
+
+		if ((OBJECT(turtle)->flags & (1u | TURTLE_HITTABLE)) != (1u | TURTLE_HITTABLE))
+			continue;
+		from.x = (int16_t)screen_x;
+		from.y = (int16_t)screen_y;
+		from.height = (int16_t)(tora.pos_height >> 8);
+		at.x = (int16_t)OBJECT(turtle)->screen_x;
+		at.y = (int16_t)OBJECT(turtle)->screen_y;
+		at.height = (int16_t)OBJECT(turtle)->height_whole;
+		body.half_width = BODY_BOX(box)->half_width;
+		body.height = BODY_BOX(box)->height;
+		body.depth = (int16_t)OBJECT(turtle)->depth;
+		if (hitbox_overlap(from, false, attack, at, body))
+		{
+			hurt_turtle(turtle, reaction, damage, screen_x < (int)OBJECT(turtle)->screen_x);    /* (thrown away from Tora) */
+			return;
+		}
+	}
+}
+
+/* Before draw_sprites (SPIKE_02_BOSS "Hit detection"): the turtles' attacks on Tora, and his on them */
+void custom_boss_hits(void)
+{
+	uint32_t reference;
+	int screen_x, screen_y;
+
+	if (!present || !custom_glue_active() || (reference = closest_live_turtle((fx_t)tora.pos_x)) == 0)
+		return;
+	screen_position(reference, (fx_t)tora.pos_x, &screen_x, &screen_y);
+	for (uint32_t slot = 0; slot < TURTLE_SLOTS; slot++)
+	{
+		const uint32_t turtle = OBJECT_ADDRESS(slot);
+		const struct attack_frame *const frame = ATTACK_FRAME(OBJECT(turtle)->frame);
+		hit_attack attack;
+		hit_pos from, at;
+		hit_body body;
+
+		if ((OBJECT(turtle)->flags & (1u | TURTLE_ATTACKING)) != (1u | TURTLE_ATTACKING) || frame->attack_depth < 0)
+			continue;
+		attack.x = frame->attack_x;
+		attack.y = frame->attack_y;
+		attack.width = frame->attack_width;
+		attack.height = frame->attack_height;
+		attack.depth = frame->attack_depth;
+		from.x = (int16_t)OBJECT(turtle)->screen_x;
+		from.y = (int16_t)OBJECT(turtle)->screen_y;
+		from.height = (int16_t)OBJECT(turtle)->height_whole;
+		at.x = (int16_t)screen_x;
+		at.y = (int16_t)screen_y;
+		at.height = (int16_t)(tora.pos_height >> 8);
+		body.half_width = BODY_HALF_WIDTH;
+		body.height = BODY_HEIGHT;
+		body.depth = BODY_DEPTH;
+		if (hitbox_overlap(from, (OBJECT(turtle)->flags & TURTLE_FACING_LEFT) != 0u, attack, at, body)
+			&& tora_take_hit(&tora, (uint8_t)OBJECT(turtle)->damage))
+			OBJECT(turtle)->flags |= TURTLE_HIT_FLAG;
+	}
+	if (tora.mode == TORA_DEFEATED)
+		return;
+	if (tora.mode == TORA_LEAP_ATTACK && tora.vel_height < 0 && tora.pos_height < (fx_t)(LEAP_DANGER_HEIGHT << 8))
+	{
+		const hit_attack leap = { 0, 0, 24, 32, 12 };
+
+		attack_turtles(leap, (fx_t)tora.pos_x, LEAP_REACTION, LEAP_DAMAGE, reference);
+	}
+	if (tora.breath_live)
+	{
+		const hit_attack breath = { 0, 24, 12, 16, 12 };
+
+		attack_turtles(breath, (fx_t)tora.breath_x, BREATH_REACTION, BREATH_DAMAGE, reference);
+	}
+}
+
+/* Each frame, between the game's frames (console_controls): once the area Tora's defeat opened has ended, the game
+   ends and the console returns to its menu (console_quit_game; its game over stops the stage and restores the art) */
+void custom_boss_leave(void)
+{
+	if (!present || custom_stage_current() == NULL || game_state != GAME_STATE_GAME
+		|| defeated_frames < DEFEATED_FRAMES)
+		return;
+	area_end_seen = area_end_seen || area_beaten != 0u;
+	if (!area_end_seen)
+		return;
+	if (scene != SCENE_PLAY || ++leave_frames > LEAVE_WAIT_FRAMES)
+	{
+		present = false;
+		console_quit_game();
+	}
 }
