@@ -103,5 +103,51 @@ int main(void) {
     CHECK(!tora_take_hit(&t, 50));
     CHECK(t.health == 0);
 
+    /* --- Walking turns around when the target changes side --- */
+    tora_init(&t, FX(100), FX(50));
+    for (int i = 0; i < TORA_IDLE_FRAMES; i++) tora_update(&t, FX(300));
+    for (int i = 0; i < 10; i++) tora_update(&t, FX(300));
+    CHECK(t.facing == 1);
+    before_x = t.pos_x;
+    for (int i = 0; i < 10; i++) tora_update(&t, FX(0));
+    CHECK(t.facing == -1);
+    CHECK(t.pos_x < before_x);
+
+    /* --- First attack is a leap, landing after exactly 49 updates --- */
+    tora_init(&t, FX(100), FX(50));
+    for (int i = 0; i < TORA_IDLE_FRAMES + TORA_PATROL_FRAMES; i++) tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_LEAP_ATTACK);
+    for (int i = 0; i < 48; i++) tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_LEAP_ATTACK);
+    CHECK(t.pos_height > 0);
+    tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_IDLE);
+    CHECK(t.pos_height == 0);
+    CHECK(t.attacks_done == 1);
+
+    /* --- Second attack is ice breath --- */
+    for (int i = 0; i < TORA_IDLE_FRAMES + TORA_PATROL_FRAMES; i++) tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_ICE_BREATH_PROJ);
+    for (int i = 0; i < TORA_BREATH_SPAWN_FRAME - 1; i++) {
+        tora_update(&t, FX(300));
+        CHECK(!t.breath_live);
+    }
+    tora_update(&t, FX(300));
+    CHECK(t.breath_live);
+    before_x = t.breath_x;
+    tora_update(&t, FX(300));
+    CHECK(t.breath_x == before_x + t.facing * TORA_BREATH_SPEED);
+    while (t.mode == TORA_ICE_BREATH_PROJ) tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_IDLE);
+    CHECK(!t.breath_live);
+    CHECK(t.attacks_done == 2);
+
+    /* --- A hit in mid-leap puts height at 0 --- */
+    tora_init(&t, FX(100), FX(50));
+    for (int i = 0; i < TORA_IDLE_FRAMES + TORA_PATROL_FRAMES + 10; i++) tora_update(&t, FX(300));
+    CHECK(t.pos_height > 0);
+    CHECK(tora_take_hit(&t, 1));
+    CHECK(t.pos_height == 0);
+
     return 0;
 }

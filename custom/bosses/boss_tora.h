@@ -15,6 +15,12 @@ typedef enum { TORA_IDLE, TORA_PATROL_WALK, TORA_LEAP_ATTACK, TORA_ICE_BREATH_PR
 #define TORA_HURT_FRAMES    30
 #define TORA_WALK_SPEED     0x100
 
+#define TORA_LEAP_VELOCITY 0x600
+#define TORA_GRAVITY 0x40
+#define TORA_BREATH_SPAWN_FRAME 20
+#define TORA_BREATH_FRAMES 60
+#define TORA_BREATH_SPEED 0x400
+
 typedef struct {
     fx_t pos_x, pos_y, pos_height;
     fx_t vel_x, vel_height;

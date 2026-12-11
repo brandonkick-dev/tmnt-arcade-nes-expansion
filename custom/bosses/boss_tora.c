@@ -32,7 +32,7 @@ void tora_update(boss_tora *t, fx_t target_x) {
         break;
 
     case TORA_PATROL_WALK:
-        if (t->facing == -1) {
+        if (target_x != t->pos_x) {
             t->facing = (target_x > t->pos_x) ? 1 : -1;
         }
         if (t->facing == 1) {
