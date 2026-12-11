@@ -2,17 +2,16 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-void dojo_map_build_blocks(uint8_t blocks[])
+void dojo_map_build_blocks(uint8_t blocks[DOJO_BLOCKS * DOJO_BLOCK_BYTES])
 {
-    uint16_t block_offsets[DOJO_BLOCKS] = { 0, 16, 32 };
-
     for (uint32_t k = 0; k < DOJO_BLOCKS; k++) {
-        /* Attribute byte is at offset 0 of each block */
+        /* Byte 0: attribute */
         blocks[k * DOJO_BLOCK_BYTES + 0] = DOJO_BLOCK_ATTR;
 
-        /* Tile low bytes: each column i (1-16) gets base + (i-1) */
-        for (uint8_t i = 1; i <= 16; i++) {
-            blocks[k * DOJO_BLOCK_BYTES + i] = DOJO_TILE_LOW + block_offsets[k] + (i - 1);
+        /* Bytes 1-16: tile low bytes with block-specific offset and column index */
+        for (uint32_t i = 1; i <= 16; i++) {
+            /* spec: DOJO_TILE_LOW + k * 16 + i where i is 1..16, so use (i-1) for 0-based indexing */
+            blocks[k * DOJO_BLOCK_BYTES + i] = DOJO_TILE_LOW + k * 16 + (i - 1);
         }
     }
 }
