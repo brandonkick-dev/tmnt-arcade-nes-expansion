@@ -1,0 +1,25 @@
+# SNOWY CENTRAL PARK, quit to the menu (the pause's QUIT), the Konami code to the level select, START (area 2, the
+# one the custom stage leaves selected) and its turtle choice
+200 accept
+500 up
+510 accept
+800 accept
+1500 pause
+1510 quit
+2500 up
+2510 up
+2520 down
+2530 down
+2540 left
+2550 right
+2560 left
+2570 right
+2580 back
+2590 accept
+2720 down
+2730 down
+2740 down
+2750 down
+2760 down
+2800 accept
+2900 accept

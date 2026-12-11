@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Plays the console's custom stage headless (tmnt_console_headless) and checks what a player would see.
+
+    check_stage.py HEADLESS ASSETS SOURCE_DIR WORK_DIR
+
+1. SNOWY CENTRAL PARK from the menu: the game says "custom stage 101", and its map is drawn in the snow palette
+   (colour 752's first pen, (82, 90, 115), covers much of the screen: the street's own map has none of it).
+2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
+   played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back).
+
+Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
+"""
+import os
+import subprocess
+import sys
+
+from PIL import Image
+import numpy as np
+
+SKIP = 77
+SNOW_PEN = (82, 90, 115)    # snow_art_palette[1], RGB555 14698
+
+
+def run(headless, assets, source, work, name, actions, frames, dumps):
+    out = os.path.join(work, name)
+    os.makedirs(out, exist_ok=True)
+    cmd = [headless, "--assets", assets, "--actions", os.path.join(source, "tests", "custom", actions),
+           "--script", os.path.join(source, "tests", "console", "skip_intro.txt"), "--frames", str(frames),
+           "--video-dump"] + [str(n) for n in dumps] + ["--video-dir", out]
+    done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if done.returncode != 0:
+        print(f"{name}: the headless game exited {done.returncode}\n{done.stderr[-2000:]}")
+        sys.exit(1)
+    described = {}
+    for line in done.stdout.splitlines() + done.stderr.splitlines():
+        if line.startswith("frame ") and ":" in line:
+            number, text = line[6:].split(":", 1)
+            described[int(number)] = text
+    pictures = {n: np.array(Image.open(os.path.join(out, f"frame_{n}.bmp")).convert("RGB")).astype(int) for n in dumps}
+    return described, pictures
+
+
+def main():
+    headless, assets, source, work = sys.argv[1:5]
+    if not os.path.isdir(assets):
+        print("assets not extracted: skipped")
+        sys.exit(SKIP)
+    failures = []
+
+    described, pictures = run(headless, assets, source, work, "stage", "stage.actions", 1100, [1000])
+    if "custom stage 101" not in described.get(1000, ""):
+        failures.append("the menu's SNOWY CENTRAL PARK did not start custom stage 101: " + described.get(1000, "?"))
+    snow = int((pictures[1000] == np.array(SNOW_PEN)).all(axis=2).sum())
+    if snow < 3000:
+        failures.append(f"the stage's map is not drawn in the snow palette ({snow} pixels of {SNOW_PEN})")
+
+    after, shown = run(headless, assets, source, work, "after", "after_stage.actions", 3350, [3300])
+    fresh, normal = run(headless, assets, source, work, "fresh", "fresh.actions", 3350, [3300])
+    for name, text in (("after the stage", after.get(3300, "")), ("fresh", fresh.get(3300, ""))):
+        if "area 2" not in text or "custom stage" in text:
+            failures.append(f"{name}: not the street, or the custom stage is still on: {text}")
+    wall = (slice(40, 110), slice(0, 300))
+    if np.abs(shown[3300][wall] - normal[3300][wall]).max() != 0:
+        failures.append("area 2 after the stage is not the street's picture: the stage's art or map was left behind")
+
+    for failure in failures:
+        print("FAIL:", failure)
+    if not failures:
+        print("custom stage play OK")
+    sys.exit(1 if failures else 0)
+
+
+main()

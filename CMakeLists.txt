@@ -162,7 +162,7 @@ endif()
 	target_link_libraries(tmnt_console_game PUBLIC tmnt_runtime tmnt_sound tmnt_custom)
 	# The custom stage's art (console/custom_art.c, Bolt 02): placeholder pictures drawn by tools/make_placeholder_art.py,
 	# packed by tools/sprite_packer.py and turned into C by tools/atlas_to_c.py, into build/gen (never committed). The
-	# generator's names run the prefix into "palette" and "cells", so the prefixes end in an underscore
+	# generator's names are PREFIX_palette, PREFIX_cells and PREFIX_frame_<name> (tora_art_*, snow_art_*)
 	if(NOT Python3_FOUND)
 		message(FATAL_ERROR "The console build needs Python 3 with Pillow and numpy for its placeholder art")
 	endif()
@@ -181,11 +181,11 @@ endif()
 		COMMAND ${Python3_EXECUTABLE} tools/make_placeholder_art.py --out ${TMNT_ART_DIR}/art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/tora_art.json ${TMNT_TORA_ART}
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/tora_art.json -o ${TMNT_ART_DIR}/tora_art.h
-			--name tora_art_
+			--name tora_art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/snow_art.json
 			${TMNT_ART_DIR}/art/snow_sky.png ${TMNT_ART_DIR}/art/snow_ground.png
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/snow_art.json -o ${TMNT_ART_DIR}/snow_art.h
-			--name snow_art_
+			--name snow_art
 		DEPENDS tools/make_placeholder_art.py tools/sprite_packer.py tools/atlas_to_c.py
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		COMMENT "Generating the custom stage's placeholder art"
@@ -218,6 +218,14 @@ endif()
 		add_custom_command(TARGET tmnt_console_headless POST_BUILD
 			COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/ports/sdl/font/font.bmp
 				${CMAKE_SOURCE_DIR}/console/art/chevimanports.bmp $<TARGET_FILE_DIR:tmnt_console_headless>)
+		# The custom stage played headless (tests/custom/check_stage.py): skipped without the extracted assets
+		if(Python3_FOUND)
+			add_test(NAME custom_stage_play
+				COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/custom/check_stage.py
+					$<TARGET_FILE:tmnt_console_headless> ${CMAKE_SOURCE_DIR}/build/assets ${CMAKE_SOURCE_DIR}
+					${CMAKE_BINARY_DIR}/custom_stage_play)
+			set_tests_properties(custom_stage_play PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+		endif()
 	endif()
 endif()
 

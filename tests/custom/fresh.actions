@@ -1,0 +1,20 @@
+# the same level select start with no custom stage before it: area 2 is two RIGHTs from the first area
+2500 up
+2510 up
+2520 down
+2530 down
+2540 left
+2550 right
+2560 left
+2570 right
+2580 back
+2590 accept
+2700 right
+2710 right
+2720 down
+2730 down
+2740 down
+2750 down
+2760 down
+2800 accept
+2900 accept
