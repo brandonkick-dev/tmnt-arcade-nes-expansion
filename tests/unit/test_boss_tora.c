@@ -149,5 +149,24 @@ int main(void) {
     CHECK(tora_take_hit(&t, 1));
     CHECK(t.pos_height == 0);
 
+    /* --- Walk and leap toward a target outside the arena stop at the edge --- */
+    tora_init(&t, FX(100), FX(50));
+    tora_set_arena(&t, FX(80), FX(120));
+    for (int i = 0; i < TORA_IDLE_FRAMES + TORA_PATROL_FRAMES - 1; i++) tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_PATROL_WALK);
+    CHECK(t.pos_x == FX(120));
+    tora_update(&t, FX(300));
+    CHECK(t.mode == TORA_LEAP_ATTACK);
+    while (t.mode == TORA_LEAP_ATTACK) {
+        tora_update(&t, FX(300));
+        CHECK(t.pos_x <= FX(120));
+    }
+    CHECK(t.pos_x == FX(120));
+
+    tora_init(&t, FX(100), FX(50));
+    tora_set_arena(&t, FX(80), FX(120));
+    for (int i = 0; i < TORA_IDLE_FRAMES + TORA_PATROL_FRAMES - 1; i++) tora_update(&t, FX(0));
+    CHECK(t.pos_x == FX(80));
+
     return 0;
 }

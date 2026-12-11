@@ -28,10 +28,12 @@ typedef struct {
     uint16_t timer;              /* frames spent in the current mode */
     uint8_t mode, health, attacks_done, breath_live;
     int8_t facing;               /* -1 left, +1 right */
+    fx_t arena_min_x, arena_max_x;   /* pos_x stays inside these */
 } boss_tora;
 
 void tora_init(boss_tora *t, fx_t x, fx_t y);          /* IDLE, full health, facing -1, rest zero */
 void tora_update(boss_tora *t, fx_t target_x);         /* one frame */
+void tora_set_arena(boss_tora *t, fx_t lo, fx_t hi);
 bool tora_take_hit(boss_tora *t, uint8_t damage);      /* false if ignored */
 
 #endif /* TMNT_BOSS_TORA_H */

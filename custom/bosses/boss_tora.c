@@ -5,7 +5,13 @@ static void tora_set_mode(boss_tora *t, uint8_t mode) {
     t->timer = 0;
 }
 
+void tora_set_arena(boss_tora *t, fx_t lo, fx_t hi) {
+    t->arena_min_x = lo;
+    t->arena_max_x = hi;
+}
+
 void tora_init(boss_tora *t, fx_t x, fx_t y) {
+    t->facing = -1;
     t->pos_x = x;
     t->pos_y = y;
     t->pos_height = 0;
@@ -18,7 +24,8 @@ void tora_init(boss_tora *t, fx_t x, fx_t y) {
     t->health = TORA_MAX_HEALTH;
     t->attacks_done = 0;
     t->breath_live = 0;
-    t->facing = -1;
+    t->arena_min_x = INT32_MIN;
+    t->arena_max_x = INT32_MAX;
 }
 
 void tora_update(boss_tora *t, fx_t target_x) {
@@ -50,6 +57,7 @@ void tora_update(boss_tora *t, fx_t target_x) {
                 }
             }
         }
+        t->pos_x = fx_clamp(t->pos_x, t->arena_min_x, t->arena_max_x);
         if (t->timer >= TORA_PATROL_FRAMES) {
             if ((t->attacks_done & 1) == 0) {
                 /* Even attacks_done -> leap attack */
@@ -73,6 +81,7 @@ void tora_update(boss_tora *t, fx_t target_x) {
 
     case TORA_LEAP_ATTACK:
         t->pos_x += t->vel_x;
+        t->pos_x = fx_clamp(t->pos_x, t->arena_min_x, t->arena_max_x);
         t->pos_height += t->vel_height;
         t->vel_height -= TORA_GRAVITY;
         if (t->pos_height <= 0) {
