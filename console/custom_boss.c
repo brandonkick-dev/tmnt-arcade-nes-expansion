@@ -24,6 +24,8 @@
 #include "game.h"
 #include "tmnt/machine.h"
 
+#include <stdio.h>
+
 #define TURTLE_SLOTS        4
 #define SCENE_PLAY          4u       /* the game's scene of its play */
 #define SPRITE_ENTRY_BYTES  8u
@@ -60,6 +62,7 @@ static bool present;
 static unsigned defeated_frames;
 static bool area_end_seen;            /* the game has marked the area beaten */
 static unsigned leave_frames;
+static unsigned leap_hurts, breath_hurts;    /* the hits of his that landed, for the test (custom_boss_describe) */
 
 void custom_boss_reset(void)
 {
@@ -67,6 +70,8 @@ void custom_boss_reset(void)
 	defeated_frames = 0;
 	area_end_seen = false;
 	leave_frames = 0;
+	leap_hurts = 0;
+	breath_hurts = 0;
 }
 
 /* The nearest live turtle to 'x' (24.8): its object, or 0 */
@@ -162,6 +167,10 @@ static void screen_position(uint32_t turtle, fx_t x, int *screen_x, int *screen_
 /* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health */
 static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
 {
+	if (reaction == LEAP_REACTION)
+		leap_hurts++;
+	else
+		breath_hurts++;
 	OBJECT(turtle)->flags &= (uint8_t)~TURTLE_HITTABLE;
 	OBJECT(turtle)->hit_routine = (uint16_t)(((uint32_t)OBJECT(turtle)->routine << 8u) | OBJECT(turtle)->state);
 	OBJECT(turtle)->routine = HIT_ROUTINE;
@@ -271,4 +280,15 @@ void custom_boss_leave(void)
 		present = false;
 		console_quit_game();
 	}
+}
+
+/* console_describe's text for a headless run (tests/custom/check_stage.py): Tora's health and mode, and how many
+   turtles his leap and his breath have hurt; nothing before he is in */
+void custom_boss_describe(char *text, size_t size)
+{
+	if (present && size > 0)
+		snprintf(text, size, ", tora health %u mode %u, hurt by leap %u breath %u", (unsigned)tora.health,
+			(unsigned)tora.mode, leap_hurts, breath_hurts);
+	else if (size > 0)
+		text[0] = '\0';
 }

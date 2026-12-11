@@ -873,9 +873,12 @@ void console_describe(char *text, size_t size)
 		console_lan_free_play() ? ", lan free play" : "");
 	if (custom_stage_current() != NULL)    /* (only while one is on: the text is as it was with none) */
 	{
-		const size_t length = strlen(text);
+		size_t length = strlen(text);
 
 		if (length < size)
 			snprintf(text + length, size - length, ", custom stage %u", (unsigned)custom_stage_current()->custom_id);
+		length = strlen(text);
+		if (length < size)
+			custom_boss_describe(text + length, size - length);
 	}
 }

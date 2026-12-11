@@ -11,9 +11,13 @@
 3. The whole stage: a turtle that walks right and attacks clears the three waves, Tora comes in, is beaten, the area
    ends and the game ends on the menu with the stage off (the menu at frame 9750, a fight at 9400).
 
+4. Tora's attacks: a turtle that stops attacking as Tora comes in is hurt by his leap and by his breath (the dump's
+   "hurt by leap N breath M"), each at least once.
+
 Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -77,6 +81,18 @@ def main():
         failures.append("the fight: not in the stage's play at frame 9400: " + fight.get(9400, "?"))
     if "page menu" not in fight.get(9750, "") or "custom stage" in fight.get(9750, ""):
         failures.append("the fight: Tora's defeat did not end the game on the menu with the stage off: " + fight.get(9750, "?"))
+
+    # Tora against an idle turtle: attacks only until he is in (about frame 8870), then none
+    idle = os.path.join(work, "idle.script")
+    with open(idle, "w") as out:
+        out.write("900 press jump1 2\n1300 hold right1\n")
+        out.writelines(f"{frame} press attack1 2\n" for frame in range(1400, 8880, 30))
+    attacked, _ = run(headless, assets, source, work, "idle", "stage.actions", 9450, [9400], idle)
+    text = attacked.get(9400, "")
+    found = re.search(r"hurt by leap (\d+) breath (\d+)", text)
+    leap, breath = (int(found.group(1)), int(found.group(2))) if found else (0, 0)
+    if leap < 1 or breath < 1:
+        failures.append(f"Tora's attacks on an idle turtle by frame 9400: leap {leap}, breath {breath}: " + text)
 
     for failure in failures:
         print("FAIL:", failure)

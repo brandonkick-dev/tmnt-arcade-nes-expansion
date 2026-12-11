@@ -206,6 +206,7 @@ void custom_boss_reset(void);
 void custom_boss_update(bool ready);
 void custom_boss_draw(void);
 void custom_boss_hits(void);     /* the hits both ways, before draw_sprites */
+void custom_boss_describe(char *text, size_t size);    /* ", tora ..." for console_describe, or "" */
 void custom_boss_leave(void);    /* between frames: the game ended once the boss's area has */
 void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */
 
