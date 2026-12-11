@@ -102,6 +102,7 @@ void start_area_layers(void)
 	looping_last_x[1] = (int)((LAYER(LAYER_B)->x >> 8) & 0xFFFFu);
 	layer_first[0] = (int)((LAYER(LAYER_A)->x >> 8) & 0xFFFFu) - LAYERS_DX;
 	layer_first[1] = (int)((LAYER(LAYER_B)->x >> 8) & 0xFFFFu) - LAYERS_DX;
+	custom_map_install();    /* (a custom stage's map: custom_map.c) */
 	custom_glue_area_start();    /* (a custom stage's: custom_glue.c) */
 }
 

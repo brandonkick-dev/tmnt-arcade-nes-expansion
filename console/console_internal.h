@@ -199,6 +199,10 @@ void custom_glue_area_start(void);
 void custom_glue_spawn(void);
 void custom_glue_after_turtles(void);
 
+/* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers
+   start; any other area start takes it away), called from wide.c's start_area_layers */
+void custom_map_install(void);
+
 /* The menu's LAN page again: console_back_to_lan_page as a LAN game ends for this device (console.c: after the game's
    game over), console_open_lan_page the page itself (menu.c) */
 void console_back_to_lan_page(void);

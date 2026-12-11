@@ -617,9 +617,48 @@ static const uint8_t *data_at(const data_region *region, uint32_t address)
 	return address < found->address + found->size ? found->data + (address - found->address) : NULL;
 }
 
+/* Data overlays (assets_set_overlay): a few address ranges that resolve to the caller's buffers, for custom content
+   the program reads as it reads its own data. None are set in TMNT Arcade, whose reads then take the same path as
+   before. Each keeps the range the other way round too, for assets_record_at */
+#define OVERLAY_SLOTS 2
+#define OVERLAY_MAX   0x2000u
+
+static struct
+{
+	uint32_t address, size;
+	const uint8_t *bytes;
+	uint8_t reversed[OVERLAY_MAX];
+} g_overlay[OVERLAY_SLOTS];
+static int g_overlays;    /* the slots in use */
+
+void assets_set_overlay(int slot, uint32_t address, const uint8_t *bytes, uint32_t size)
+{
+	if (slot < 0 || slot >= OVERLAY_SLOTS)
+		return;
+	if (!bytes || size == 0u || size > OVERLAY_MAX)
+		g_overlay[slot].size = 0u;
+	else
+	{
+		g_overlay[slot].address = address & 0xFFFFFFu;
+		g_overlay[slot].size = size;
+		g_overlay[slot].bytes = bytes;
+		for (uint32_t at = 0; at < size; at++)
+			g_overlay[slot].reversed[size - 1u - at] = bytes[at];
+	}
+	g_overlays = 0;
+	for (int index = 0; index < OVERLAY_SLOTS; index++)
+		g_overlays += g_overlay[index].size != 0u;
+}
+
 const uint8_t *assets_data_at(uint32_t address)
 {
-	return data_at(&g_program, address & 0xFFFFFF);
+	address &= 0xFFFFFF;
+	if (g_overlays)
+		for (int index = 0; index < OVERLAY_SLOTS; index++)
+			if (g_overlay[index].size != 0u && address >= g_overlay[index].address
+				&& address - g_overlay[index].address < g_overlay[index].size)
+				return g_overlay[index].bytes + (address - g_overlay[index].address);
+	return data_at(&g_program, address);
 }
 
 const void *assets_record_at(uint32_t address, uint32_t size)
@@ -629,6 +668,11 @@ const void *assets_record_at(uint32_t address, uint32_t size)
 	const piece *found;
 
 	address &= 0xFFFFFF;
+	if (g_overlays)
+		for (int index = 0; index < OVERLAY_SLOTS; index++)
+			if (g_overlay[index].size != 0u && address >= g_overlay[index].address
+				&& address - g_overlay[index].address + size <= g_overlay[index].size)
+				return g_overlay[index].reversed + (g_overlay[index].size - size - (address - g_overlay[index].address));
 	while (low < high)
 	{
 		const size_t middle = (low + high) / 2;

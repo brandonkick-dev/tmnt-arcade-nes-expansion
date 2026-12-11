@@ -47,6 +47,12 @@ const uint8_t *assets_piece(const char *name, size_t *size);
 /* The program's data at an address of its layout (NULL outside every piece); the same for the sound
    program's (its Z80 addresses) */
 const uint8_t *assets_data_at(uint32_t address);
+
+/* A data overlay: the 'size' bytes at 'bytes' (big-endian program order, kept by the caller as long as it is set) read
+   by the program, by assets_data_at and assets_record_at, as the data at 'address'. Two slots, up to 0x2000 bytes each;
+   a size of 0 (or too many) removes the slot's. For custom content, in addresses past every piece (the console's
+   custom stage); TMNT Arcade never sets one */
+void assets_set_overlay(int slot, uint32_t address, const uint8_t *bytes, uint32_t size);
 const uint8_t *assets_sound_data_at(uint32_t address);
 
 /* The 'size' bytes of the 68000 program's data from 'address' the other way round, as the host's place of a
