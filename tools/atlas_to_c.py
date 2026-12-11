@@ -22,8 +22,9 @@ Each 16x16 tile becomes a 128-byte cell consisting of four 8x8 quarters:
   - offset 64: bottom-left
   - offset 96: bottom-right
 
-A quarter is 8 rows of 4 bytes.  Each byte holds two 4-bit palette indices:
-the leftmost pixel in bits 7..4 (high nibble), the next in bits 3..0.
+A quarter is 8 rows of 4 bytes, bit-planar as the video chip reads it: byte p
+of a row holds bit p of the palette index of each of the row's 8 pixels, the
+leftmost pixel in bit 7 and the rightmost in bit 0.
 
 Output::
 
@@ -31,8 +32,11 @@ Output::
     #define PREFIX_CELL_COUNT   <n>
     #define PREFIX_FRAME_COUNT  <m>
     static const uint16_t PREFIX_palette[16] = { ... };
-    static const uint8_t  PREFIX_cells[PREFIX_CELL_COUNT][128] = { ... };
+    static const uint8_t  PREFIX_cells[<n>][128] = { ... };
     static const uint16_t PREFIX_frame_<name>[<w*h>] = { cell numbers, row by row };
+
+PREFIX is --name as given, then an underscore (--name tora_art gives
+tora_art_palette, tora_art_cells, tora_art_CELL_COUNT, tora_art_frame_<name>).
 """
 
 import sys
@@ -131,7 +135,7 @@ def generate_header(data: dict, name_prefix: str) -> str:
 
     lines.append(f'#define {name_prefix}_CELL_COUNT   {tile_count}')
     lines.append(f'#define {name_prefix}_FRAME_COUNT {frame_count}')
-    lines.append('static const uint16_t {}palette[16] = {{'.format(name_prefix))
+    lines.append('static const uint16_t {}_palette[16] = {{'.format(name_prefix))
 
     palette = data["palette"]
     for i, val in enumerate(palette):
@@ -140,7 +144,7 @@ def generate_header(data: dict, name_prefix: str) -> str:
     lines.append('};')
 
     # Cells
-    lines.append('static const uint8_t {}cells[{}][128] = {{'.format(
+    lines.append('static const uint8_t {}_cells[{}][128] = {{'.format(
         name_prefix, tile_count))
     for t_idx, tile_hex in enumerate(data["tiles"]):
         cell = tile_hex_to_cell(tile_hex)
@@ -177,12 +181,8 @@ def _self_test() -> None:
     # Build a 16x16 tile where only:
     #   (0,0) = 1,  (7,0) = 2,  (8,0) = 4,  (0,8) = 8
     # All others = 0
-    # Each palette index is 4-bit (16 colors), packed 2 per byte.
-    # Expected cell: all zero except:
-    #   cell[0]   = 0x10   (top-left col 0, high nibble = 1<<4)
-    #   cell[3]   = 0x02   (top-left col 7, low nibble = 2)
-    #   cell[32]  = 0x40   (top-right col 0, high nibble = 4<<4)
-    #   cell[64]  = 0x80   (bot-left  col 0, high nibble = 8<<4)
+    # Each palette index is 4-bit (16 colours), stored bit-planar: byte p of a
+    # row is bit plane p. Expected cell: all zero except the four bytes below.
     test_indices = [0] * 256
     test_indices[0 * 16 + 0] = 1   # (0,0)
     test_indices[0 * 16 + 7] = 2   # (7,0)
@@ -266,7 +266,10 @@ def _self_test() -> None:
         # Create a dummy main.c that includes it
         main_path = os.path.join(td, "main.c")
         with open(main_path, 'w') as f:
-            f.write('#include "test_atlas.h"\nint main(void){return 0;}\n')
+            # (the names the header promises: a typo in one fails the compile)
+            f.write('#include "test_atlas.h"\n'
+                    'int main(void){ return (int)(test_atlas_palette[1] + test_atlas_cells[1][0]'
+                    ' + test_atlas_frame_bar[0] + test_atlas_CELL_COUNT + test_atlas_FRAME_COUNT) == 0; }\n')
         rc = os.system(f'cc -std=c11 -fsyntax-only -I{td} {main_path}')
         if rc != 0:
             print("self-test FAIL: generated header does not pass -fsyntax-only")

@@ -39,10 +39,10 @@ static bool loaded;
 
 /* The atlas's frames, one pose each, in tora_pose_id's order (custom/bosses/tora_sprite.h) */
 static const uint16_t *const tora_poses[TORA_POSES] = {
-	tora_art__frame_tora_idle, tora_art__frame_tora_walk_a, tora_art__frame_tora_walk_b, tora_art__frame_tora_leap,
-	tora_art__frame_tora_breath, tora_art__frame_tora_hurt, tora_art__frame_tora_down, tora_art__frame_tora_puff,
+	tora_art_frame_tora_idle, tora_art_frame_tora_walk_a, tora_art_frame_tora_walk_b, tora_art_frame_tora_leap,
+	tora_art_frame_tora_breath, tora_art_frame_tora_hurt, tora_art_frame_tora_down, tora_art_frame_tora_puff,
 };
-static const uint16_t *const background_kinds[BACKGROUND_KINDS] = { snow_art__frame_snow_sky, snow_art__frame_snow_ground };
+static const uint16_t *const background_kinds[BACKGROUND_KINDS] = { snow_art_frame_snow_sky, snow_art_frame_snow_ground };
 
 /* A 4x4-cell sprite's cell (cx, cy): its code is the first's plus these */
 static const uint8_t cell_x[4] = { 0, 1, 4, 5 };
