@@ -98,6 +98,16 @@ static uint32_t closest_live_turtle(fx_t x)
 	return found;
 }
 
+/* The turtle whose screen position Tora's is read from: the nearest live one, or turtle 0's however it is (between a
+   turtle's death and its coming back none is alive for a frame; its x and screen x still differ by the same, so he
+   is drawn and keeps his place meanwhile) */
+static uint32_t reference_turtle(fx_t x)
+{
+	const uint32_t live = closest_live_turtle(x);
+
+	return live != 0 ? live : OBJECT_ADDRESS(0);
+}
+
 /* Called as each spawn_enemies frame of the custom stage's play runs: Tora comes in once 'ready' (the waves beaten and
    the camera at its end), then moves toward the nearest turtle */
 void custom_boss_update(bool ready)
@@ -106,15 +116,16 @@ void custom_boss_update(bool ready)
 
 	if (!present && !ready)
 		return;
-	if ((turtle = closest_live_turtle(present ? (fx_t)tora.pos_x : (fx_t)START_X)) == 0)
-		return;    /* (no turtle alive) */
+	turtle = closest_live_turtle(present ? (fx_t)tora.pos_x : (fx_t)START_X);
+	if (turtle == 0 && !present)
+		return;    /* (no turtle alive to come in on) */
 	if (!present)
 	{
 		tora_init(&tora, (fx_t)START_X, (fx_t)OBJECT(turtle)->y);
 		tora_set_arena(&tora, (fx_t)ARENA_LEFT, (fx_t)ARENA_RIGHT);
 		present = true;
 	}
-	tora_update(&tora, (fx_t)OBJECT(turtle)->x);
+	tora_update(&tora, turtle != 0 ? (fx_t)OBJECT(turtle)->x : (fx_t)tora.pos_x);    /* (none alive: he stays) */
 	if (tora.mode == TORA_DEFEATED && ++defeated_frames >= DEFEATED_FRAMES)
 		last_segment = 0xFFu;    /* (the street's area clear, check_cleared_street, ends the area with no enemy left) */
 }
@@ -150,8 +161,9 @@ void custom_boss_draw(void)
 	uint32_t turtle;
 	unsigned next;
 
-	if (!present || !custom_glue_active() || (turtle = closest_live_turtle((fx_t)tora.pos_x)) == 0)
+	if (!present || !custom_glue_active())
 		return;
+	turtle = reference_turtle((fx_t)tora.pos_x);
 	next = put_picture(0, turtle, (fx_t)tora.pos_x, (fx_t)tora.pos_height, tora_pose(&tora));
 	if (tora.breath_live && next < SPRITE_ENTRIES)
 		put_picture(next, turtle, (fx_t)tora.breath_x, (fx_t)tora.pos_height, TORA_POSE_PUFF);
@@ -218,8 +230,9 @@ void custom_boss_hits(void)
 	uint32_t reference;
 	int screen_x, screen_y;
 
-	if (!present || !custom_glue_active() || (reference = closest_live_turtle((fx_t)tora.pos_x)) == 0)
+	if (!present || !custom_glue_active())
 		return;
+	reference = reference_turtle((fx_t)tora.pos_x);
 	screen_position(reference, (fx_t)tora.pos_x, &screen_x, &screen_y);
 	for (uint32_t slot = 0; slot < TURTLE_SLOTS; slot++)
 	{

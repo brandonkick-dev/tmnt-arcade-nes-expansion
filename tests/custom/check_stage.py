@@ -14,6 +14,10 @@
 4. Tora's attacks: a turtle that stops attacking as Tora comes in is hurt by his leap and by his breath (the dump's
    "hurt by leap N breath M"), each at least once.
 
+5. Two players: the same stage with a second turtle (it comes in at the turtle choice with its attack button) is as
+   playable: Tora comes in and takes hits from both, and the game ends on the menu. The camera is slower with two
+   (Tora is in from about frame 13100).
+
 Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
 """
 import os
@@ -93,6 +97,19 @@ def main():
     leap, breath = (int(found.group(1)), int(found.group(2))) if found else (0, 0)
     if leap < 1 or breath < 1:
         failures.append(f"Tora's attacks on an idle turtle by frame 9400: leap {leap}, breath {breath}: " + text)
+
+    # two players: player 2 joins in the turtle choice (attack), both walk right and attack
+    two = os.path.join(work, "two.script")
+    with open(two, "w") as out:
+        out.write("650 press attack2 2\n700 press attack2 2\n750 press attack2 2\n900 press jump1 2\n")
+        out.write("1300 hold right1\n1300 hold right2\n")
+        for frame in range(1400, 14000, 30):
+            out.write(f"{frame} press attack1 2\n{frame + 15} press attack2 2\n")
+    pair, _ = run(headless, assets, source, work, "two", "stage.actions", 14100, [13500, 14050], two)
+    if "slots 1 0 -1 -1" not in pair.get(13500, "") or "tora health" not in pair.get(13500, ""):
+        failures.append("two players: not both in the stage, or no Tora, at frame 13500: " + pair.get(13500, "?"))
+    if "page menu" not in pair.get(14050, "") or "custom stage" in pair.get(14050, ""):
+        failures.append("two players: the game did not end on the menu with the stage off: " + pair.get(14050, "?"))
 
     for failure in failures:
         print("FAIL:", failure)
