@@ -26,8 +26,8 @@ void snow_map_build_map(uint8_t map[SNOW_MAP_ROWS * SNOW_MAP_WIDTH])
     for (uint32_t r = 0; r < SNOW_MAP_ROWS; r++) {
         for (uint32_t c = 0; c < SNOW_MAP_COLS; c++) {
             uint16_t address = (uint16_t)(r * SNOW_BLOCK_BYTES);
-            map[r * SNOW_MAP_WIDTH + c] = (address >> 8) & 0xFF;   /* high byte */
-            map[r * SNOW_MAP_WIDTH + c + 1] = address & 0xFF;      /* low byte */
+            map[r * SNOW_MAP_WIDTH + c * 2] = (address >> 8) & 0xFF;  /* high byte */
+            map[r * SNOW_MAP_WIDTH + c * 2 + 1] = address & 0xFF;     /* low byte */
         }
     }
 }
