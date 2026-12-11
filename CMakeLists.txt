@@ -480,3 +480,9 @@ if(TMNT_REFERENCE_TOOLS)
 	add_executable(tmnt_assets_check ports/headless/assets_check.c)
 	target_link_libraries(tmnt_assets_check PRIVATE tmnt_extract)
 endif()
+
+# Unit tests of the custom gameplay modules
+if(NOT TMNT_DEVICE)
+	enable_testing()
+	add_subdirectory(tests/unit)
+endif()
