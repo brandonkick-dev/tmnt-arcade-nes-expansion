@@ -53,7 +53,7 @@ static bool turtle_limits(void)
 }
 
 /* every turtle in play a frame: controls, move, the screen's limits, the scroll, floor and walls */
-void turtle_run_all(void)
+static void turtle_run_all_wide(void)
 {
 	uint8_t routine_past_walk = 0, segment_end_axis = 0;
 	uint16_t scroll_stage = 0;
@@ -239,6 +239,13 @@ void turtle_run_all(void)
 		return;
 	}
 	object_loop_slot = inputs;
+}
+
+/* The game's turtle_run_all, as WIDE and the home version run it, then a custom stage's scroll limits (custom_glue.c) */
+void turtle_run_all(void)
+{
+	turtle_run_all_wide();
+	custom_glue_after_turtles();
 }
 
 

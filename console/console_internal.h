@@ -193,6 +193,12 @@ void wide_turtles_power_on(void);
 void modes_power_on(void);
 void draw_power_on(void);
 
+/* The custom stage's glue (custom_glue.c: SNOWY CENTRAL PARK's waves and scroll lock), called from the overrides in
+   wide.c (the area's start, the spawns) and wide_turtles.c (after the turtles' run); each does nothing with the stage off */
+void custom_glue_area_start(void);
+void custom_glue_spawn(void);
+void custom_glue_after_turtles(void);
+
 /* The menu's LAN page again: console_back_to_lan_page as a LAN game ends for this device (console.c: after the game's
    game over), console_open_lan_page the page itself (menu.c) */
 void console_back_to_lan_page(void);

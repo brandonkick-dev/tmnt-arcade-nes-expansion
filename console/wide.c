@@ -101,6 +101,7 @@ void start_area_layers(void)
 	looping_last_x[1] = (int)((LAYER(LAYER_B)->x >> 8) & 0xFFFFu);
 	layer_first[0] = (int)((LAYER(LAYER_A)->x >> 8) & 0xFFFFu) - LAYERS_DX;
 	layer_first[1] = (int)((LAYER(LAYER_B)->x >> 8) & 0xFFFFu) - LAYERS_DX;
+	custom_glue_area_start();    /* (a custom stage's: custom_glue.c) */
 }
 
 /* An area's exit's picture (exit_cutscene set: April carried off, the villains with April, April's hug, the
@@ -1552,6 +1553,7 @@ void spawn_enemies(void)
 	int side_left, side_right;
 
 	boss_rush_spawns();    /* (BOSS RUSH's crossing: the Foot soldiers passed, modes.c) */
+	custom_glue_spawn();    /* (a custom stage's waves, its spawn list set aside: custom_glue.c) */
 	record = spawn_next;
 	if (area != spawn_list_area || record < scenery_list_next)
 		spawn_list_frames = 0;
