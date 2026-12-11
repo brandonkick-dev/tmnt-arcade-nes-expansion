@@ -10,6 +10,7 @@
  */
 #include "console_internal.h"
 
+#include "custom_art.h"
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "stages/stage_snow_park.h"
 #include "game.h"
@@ -48,6 +49,7 @@ void custom_glue_area_start(void)
 	soldier_record = 0;
 	tracked_count = 0;
 	pending_spawns = 0;
+	custom_art_load();    /* (put back where custom_stage_stop is called) */
 }
 
 /* The spawn list's enemies are not the stage's: the first Foot soldier's record is kept as the waves' pattern and the

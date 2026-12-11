@@ -20,6 +20,7 @@
  */
 #include "console_internal.h"
 
+#include "custom_art.h"
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "tmnt/sound_board.h"    /* (before game.h: ram.h's names are macros) */
 #include "game.h"
@@ -235,7 +236,10 @@ static void hold_steps(void)
 static void open_page(int page, int choice)
 {
 	if (page == PAGE_MENU)
+	{
 		custom_stage_stop();    /* (every way back to the menu: SNOWY CENTRAL PARK is over) */
+		custom_art_restore();
+	}
 	console.page = page;
 	console.choice = choice;
 	console.page_frames = 0;
@@ -1704,6 +1708,7 @@ void menu_overlay(console_picture *frame)
 void menu_power_on(bool lan_game)
 {
 	custom_stage_stop();
+	custom_art_restore();
 	song = 0u;
 	song_frames = 0;
 	sound_song = sound_effect = sound_voice = 0;

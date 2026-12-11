@@ -22,6 +22,7 @@
  */
 #include "console_internal.h"
 
+#include "custom_art.h"
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "game.h"
 #include "tmnt/machine.h"
@@ -460,6 +461,7 @@ static void slots_game_over(void)
 	if (!console.restarting)
 	{
 		custom_stage_stop();    /* (a custom stage's game over; RESTART plays it again) */
+		custom_art_restore();
 		console.level_select = false;    /* (RESTART: LEVEL SELECT's game again, in its area, its turtle) */
 		console_same_turtle = -1;
 		console.ronin = false;

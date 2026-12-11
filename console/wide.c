@@ -26,6 +26,7 @@
  */
 #include "console_internal.h"
 
+#include "custom_art.h"
 #include "game.h"
 #include "tmnt/video.h"
 
@@ -772,7 +773,7 @@ static void title_turtles_out_of_sight(int side_right)
 }
 
 /* The game's draw_sprites (engine/sprites.c), each piece written when it shows on the wider screen */
-uint32_t draw_sprites(uint32_t object)
+static uint32_t draw_sprites_wide(uint32_t object)
 {
 	int side_left, side_right;
 	bool last_object = false;
@@ -907,6 +908,15 @@ uint32_t draw_sprites(uint32_t object)
 			break;
 		sprite_place += 8u;
 	}
+	return object;
+}
+
+/* The game's draw_sprites, as WIDE draws it, then a custom stage's palettes: the game rewrites palettes during its
+   frame, so they go after its logic (custom_art.c) */
+uint32_t draw_sprites(uint32_t object)
+{
+	object = draw_sprites_wide(object);
+	custom_art_palettes();
 	return object;
 }
 

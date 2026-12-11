@@ -160,6 +160,39 @@ endif()
 	target_compile_definitions(tmnt_console_game PUBLIC TMNT_CONSOLE
 		TMNT_VERSION="${PROJECT_VERSION}$ENV{TMNT_VERSION_SUFFIX}")
 	target_link_libraries(tmnt_console_game PUBLIC tmnt_runtime tmnt_sound tmnt_custom)
+	# The custom stage's art (console/custom_art.c, Bolt 02): placeholder pictures drawn by tools/make_placeholder_art.py,
+	# packed by tools/sprite_packer.py and turned into C by tools/atlas_to_c.py, into build/gen (never committed). The
+	# generator's names run the prefix into "palette" and "cells", so the prefixes end in an underscore
+	if(NOT Python3_FOUND)
+		message(FATAL_ERROR "The console build needs Python 3 with Pillow and numpy for its placeholder art")
+	endif()
+	execute_process(COMMAND ${Python3_EXECUTABLE} -c "import PIL, numpy" RESULT_VARIABLE TMNT_ART_MODULES
+		OUTPUT_QUIET ERROR_QUIET)
+	if(NOT TMNT_ART_MODULES EQUAL 0)
+		message(FATAL_ERROR "The console build needs Python 3 with Pillow and numpy for its placeholder art (pip install pillow numpy)")
+	endif()
+	set(TMNT_ART_DIR ${CMAKE_BINARY_DIR}/gen)
+	set(TMNT_TORA_ART)
+	foreach(pose idle walk_a walk_b leap breath hurt down puff)
+		list(APPEND TMNT_TORA_ART ${TMNT_ART_DIR}/art/tora_${pose}.png)
+	endforeach()
+	add_custom_command(OUTPUT ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h
+		COMMAND ${CMAKE_COMMAND} -E make_directory ${TMNT_ART_DIR}/art
+		COMMAND ${Python3_EXECUTABLE} tools/make_placeholder_art.py --out ${TMNT_ART_DIR}/art
+		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/tora_art.json ${TMNT_TORA_ART}
+		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/tora_art.json -o ${TMNT_ART_DIR}/tora_art.h
+			--name tora_art_
+		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/snow_art.json
+			${TMNT_ART_DIR}/art/snow_sky.png ${TMNT_ART_DIR}/art/snow_ground.png
+		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/snow_art.json -o ${TMNT_ART_DIR}/snow_art.h
+			--name snow_art_
+		DEPENDS tools/make_placeholder_art.py tools/sprite_packer.py tools/atlas_to_c.py
+		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+		COMMENT "Generating the custom stage's placeholder art"
+		VERBATIM)
+	add_custom_target(tmnt_custom_art DEPENDS ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h)
+	add_dependencies(tmnt_console_game tmnt_custom_art)
+	target_include_directories(tmnt_console_game PRIVATE ${TMNT_ART_DIR})
 	# The LAN game (guideline 20): arcade-lan, a repository of its own (lan/, or ARCADE_LAN_DIR where it is): without
 	# it the menu has no LAN
 	set(ARCADE_LAN_DIR ${CMAKE_SOURCE_DIR}/lan CACHE PATH "arcade-lan's sources, for TMNT's LAN game")
