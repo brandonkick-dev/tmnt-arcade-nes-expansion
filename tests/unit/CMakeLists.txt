@@ -18,3 +18,6 @@ foreach(source IN LISTS TMNT_UNIT_TESTS)
 	endif()
 	add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+add_test(NAME guardrails
+	COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/guardrails.cmake)
