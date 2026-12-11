@@ -64,7 +64,7 @@ static bool area_end_seen;            /* the game has marked the area beaten */
 static unsigned leave_frames;
 static unsigned leap_hurts, breath_hurts;    /* the hits of his that landed, for the test (custom_boss_describe) */
 
-void custom_boss_reset(void)
+static void tora_boss_reset(void)
 {
 	present = false;
 	defeated_frames = 0;
@@ -110,7 +110,7 @@ static uint32_t reference_turtle(fx_t x)
 
 /* Called as each spawn_enemies frame of the custom stage's play runs: Tora comes in once 'ready' (the waves beaten and
    the camera at its end), then moves toward the nearest turtle */
-void custom_boss_update(bool ready)
+static void tora_boss_update(bool ready)
 {
 	uint32_t turtle;
 
@@ -156,7 +156,7 @@ static unsigned put_picture(unsigned from, uint32_t turtle, fx_t x, fx_t height,
 }
 
 /* The end of draw_sprites: Tora, and his breath while it is live */
-void custom_boss_draw(void)
+static void tora_boss_draw(void)
 {
 	uint32_t turtle;
 	unsigned next;
@@ -225,7 +225,7 @@ static void attack_turtles(hit_attack attack, fx_t x, uint8_t reaction, uint8_t 
 }
 
 /* Before draw_sprites (SPIKE_02_BOSS "Hit detection"): the turtles' attacks on Tora, and his on them */
-void custom_boss_hits(void)
+static void tora_boss_hits(void)
 {
 	uint32_t reference;
 	int screen_x, screen_y;
@@ -280,7 +280,7 @@ void custom_boss_hits(void)
 
 /* Each frame, between the game's frames (console_controls): once the area Tora's defeat opened has ended, the game
    ends and the console returns to its menu (console_quit_game; its game over stops the stage and restores the art) */
-void custom_boss_leave(void)
+static void tora_boss_leave(void)
 {
 	if (!present || custom_stage_current() == NULL || game_state != GAME_STATE_GAME
 		|| defeated_frames < DEFEATED_FRAMES)
@@ -297,11 +297,66 @@ void custom_boss_leave(void)
 
 /* console_describe's text for a headless run (tests/custom/check_stage.py): Tora's health and mode, and how many
    turtles his leap and his breath have hurt; nothing before he is in */
-void custom_boss_describe(char *text, size_t size)
+static void tora_boss_describe(char *text, size_t size)
 {
 	if (present && size > 0)
 		snprintf(text, size, ", tora health %u mode %u, hurt by leap %u breath %u", (unsigned)tora.health,
 			(unsigned)tora.mode, leap_hurts, breath_hurts);
+	else if (size > 0)
+		text[0] = '\0';
+}
+
+const custom_boss_ops tora_boss_ops = { tora_boss_reset, tora_boss_update, tora_boss_hits, tora_boss_draw,
+	tora_boss_describe, tora_boss_leave };
+
+/* The entry points (console_internal.h) go to the active stage's boss (custom_stages.c) */
+void custom_boss_reset(void)
+{
+	const custom_stage_ops *ops = custom_stage_on();
+
+	if (ops != NULL && ops->boss != NULL)
+		ops->boss->reset();
+}
+
+void custom_boss_update(bool ready)
+{
+	const custom_stage_ops *ops = custom_stage_on();
+
+	if (ops != NULL && ops->boss != NULL)
+		ops->boss->update(ready);
+}
+
+void custom_boss_draw(void)
+{
+	const custom_stage_ops *ops = custom_stage_on();
+
+	if (ops != NULL && ops->boss != NULL)
+		ops->boss->draw();
+}
+
+void custom_boss_hits(void)
+{
+	const custom_stage_ops *ops = custom_stage_on();
+
+	if (ops != NULL && ops->boss != NULL)
+		ops->boss->hits();
+}
+
+/* (the selected stage's, whether or not the game is on its host: as it was) */
+void custom_boss_leave(void)
+{
+	const custom_stage_ops *ops = custom_stage_ops_current();
+
+	if (ops != NULL && ops->boss != NULL)
+		ops->boss->leave();
+}
+
+void custom_boss_describe(char *text, size_t size)
+{
+	const custom_stage_ops *ops = custom_stage_ops_current();
+
+	if (ops != NULL && ops->boss != NULL)
+		ops->boss->describe(text, size);
 	else if (size > 0)
 		text[0] = '\0';
 }

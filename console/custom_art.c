@@ -9,12 +9,10 @@
  */
 #include "custom_art.h"
 
+#include "console_internal.h"
 #include "custom_stage.h"
 #include "game/data.h"
 #include "tmnt/machine.h"
-
-#include "tora_art.h"
-#include "snow_art.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,26 +21,14 @@
 
 #define CELL_BYTES          128u
 #define TILE_BYTES          32u
-#define TORA_FIRST_CODE     0x3240u    /* pose p: cells TORA_FIRST_CODE + p * 16 (the sprite size 4x4's code) */
-#define TORA_POSES          8u
-#define TORA_CELLS          (TORA_POSES * 16u)
-#define BACKGROUND_FIRST    0x4000u    /* kind k (sky 0, ground 1): tiles BACKGROUND_FIRST + k * 16 + ty * 4 + tx */
-#define BACKGROUND_KINDS    2u
-#define BACKGROUND_TILES    (BACKGROUND_KINDS * 16u)
-#define TORA_PALETTE_FIRST  384u       /* sprite bank 8 */
-#define SNOW_PALETTE_FIRST  752u       /* layer B colour 7 */
 #define PALETTE_COLOURS     16u
+/* One save buffer pair, for the largest set (only one stage is on): Tora's 8 poses of 16 cells and 2 kinds of 16 tiles */
+#define SAVED_CELLS         (8u * 16u)
+#define SAVED_TILES         (2u * 16u)
 
-static uint8_t saved_cells[TORA_CELLS * CELL_BYTES];
-static uint8_t saved_tiles[BACKGROUND_TILES * TILE_BYTES];
-static bool loaded;
-
-/* The atlas's frames, one pose each, in tora_pose_id's order (custom/bosses/tora_sprite.h) */
-static const uint16_t *const tora_poses[TORA_POSES] = {
-	tora_art_frame_tora_idle, tora_art_frame_tora_walk_a, tora_art_frame_tora_walk_b, tora_art_frame_tora_leap,
-	tora_art_frame_tora_breath, tora_art_frame_tora_hurt, tora_art_frame_tora_down, tora_art_frame_tora_puff,
-};
-static const uint16_t *const background_kinds[BACKGROUND_KINDS] = { snow_art_frame_snow_sky, snow_art_frame_snow_ground };
+static uint8_t saved_cells[SAVED_CELLS * CELL_BYTES];
+static uint8_t saved_tiles[SAVED_TILES * TILE_BYTES];
+static const custom_art_set *loaded;    /* the set whose art is in (and whose originals are saved), or NULL */
 
 /* A 4x4-cell sprite's cell (cx, cy): its code is the first's plus these */
 static const uint8_t cell_x[4] = { 0, 1, 4, 5 };
@@ -50,39 +36,44 @@ static const uint8_t cell_y[4] = { 0, 2, 8, 10 };
 
 void custom_art_load(void)
 {
-	if (!loaded)
+	const custom_stage_ops *ops = custom_stage_on();
+	const custom_art_set *set = ops != NULL ? ops->art : NULL;
+
+	if (set == NULL || set->poses * 16u > SAVED_CELLS || set->tile_kinds * 16u > SAVED_TILES)
+		return;
+	if (loaded == NULL)
 	{
-		memcpy(saved_cells, &game_sprites[(size_t)TORA_FIRST_CODE * CELL_BYTES], sizeof(saved_cells));
-		memcpy(saved_tiles, &game_tiles[(size_t)BACKGROUND_FIRST * TILE_BYTES], sizeof(saved_tiles));
-		loaded = true;
+		memcpy(saved_cells, &game_sprites[(size_t)set->first_sprite_code * CELL_BYTES], set->poses * 16u * CELL_BYTES);
+		memcpy(saved_tiles, &game_tiles[(size_t)set->first_tile_code * TILE_BYTES], set->tile_kinds * 16u * TILE_BYTES);
+		loaded = set;
 	}
-	for (unsigned pose = 0; pose < TORA_POSES; pose++)
+	for (unsigned pose = 0; pose < set->poses; pose++)
 		for (unsigned cy = 0; cy < 4; cy++)
 			for (unsigned cx = 0; cx < 4; cx++)
 			{
-				const unsigned code = TORA_FIRST_CODE + pose * 16u + cell_x[cx] + cell_y[cy];
+				const unsigned code = set->first_sprite_code + pose * 16u + cell_x[cx] + cell_y[cy];
 
-				memcpy(&game_sprites[(size_t)code * CELL_BYTES], tora_art_cells[tora_poses[pose][cy * 4u + cx]], CELL_BYTES);
+				memcpy(&game_sprites[(size_t)code * CELL_BYTES], set->sprite_cells[set->pose_frames[pose][cy * 4u + cx]], CELL_BYTES);
 			}
-	for (unsigned kind = 0; kind < BACKGROUND_KINDS; kind++)
+	for (unsigned kind = 0; kind < set->tile_kinds; kind++)
 		for (unsigned ty = 0; ty < 4; ty++)
 			for (unsigned tx = 0; tx < 4; tx++)
 			{
-				const unsigned code = BACKGROUND_FIRST + kind * 16u + ty * 4u + tx;
-				const unsigned cell = background_kinds[kind][(ty / 2u) * 2u + tx / 2u];    /* (the picture is 2x2 cells) */
+				const unsigned code = set->first_tile_code + kind * 16u + ty * 4u + tx;
+				const unsigned cell = set->tile_frames[kind][(ty / 2u) * 2u + tx / 2u];    /* (the picture is 2x2 cells) */
 				const unsigned quarter = (ty % 2u) * 2u + tx % 2u;
 
-				memcpy(&game_tiles[(size_t)code * TILE_BYTES], &snow_art_cells[cell][quarter * TILE_BYTES], TILE_BYTES);
+				memcpy(&game_tiles[(size_t)code * TILE_BYTES], &set->tile_cells[cell][quarter * TILE_BYTES], TILE_BYTES);
 			}
 }
 
 void custom_art_restore(void)
 {
-	if (!loaded)
+	if (loaded == NULL)
 		return;
-	memcpy(&game_sprites[(size_t)TORA_FIRST_CODE * CELL_BYTES], saved_cells, sizeof(saved_cells));
-	memcpy(&game_tiles[(size_t)BACKGROUND_FIRST * TILE_BYTES], saved_tiles, sizeof(saved_tiles));
-	loaded = false;
+	memcpy(&game_sprites[(size_t)loaded->first_sprite_code * CELL_BYTES], saved_cells, loaded->poses * 16u * CELL_BYTES);
+	memcpy(&game_tiles[(size_t)loaded->first_tile_code * TILE_BYTES], saved_tiles, loaded->tile_kinds * 16u * TILE_BYTES);
+	loaded = NULL;
 }
 
 /* A palette entry as the board keeps it: the high byte first (the packer's BGR555 values are already its format) */
@@ -97,8 +88,8 @@ static void put_palette(unsigned first, const uint16_t *colours)
 
 void custom_art_palettes(void)
 {
-	if (!loaded || custom_stage_current() == NULL)
+	if (loaded == NULL || custom_stage_current() == NULL)
 		return;
-	put_palette(TORA_PALETTE_FIRST, tora_art_palette);
-	put_palette(SNOW_PALETTE_FIRST, snow_art_palette);
+	put_palette(loaded->sprite_palette_first, loaded->sprite_palette);
+	put_palette(loaded->tile_palette_first, loaded->tile_palette);
 }

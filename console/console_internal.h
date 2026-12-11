@@ -193,7 +193,62 @@ void wide_turtles_power_on(void);
 void modes_power_on(void);
 void draw_power_on(void);
 
-/* The custom stage's glue (custom_glue.c: SNOWY CENTRAL PARK's waves and scroll lock), called from the overrides in
+/* The custom stages' table (custom_stages.c, Bolt 03: SPIKE_03_GLUE.md). Each stage is one entry of operations; the glue,
+   boss, art and map files ask for the active stage's and call them, so a second stage adds an entry and no branch.
+   Positions are 24.8 fixed point (int32_t here: no custom/ header is needed) */
+typedef struct
+{
+	unsigned first_sprite_code, poses;       /* pose p: sprite cells first + p * 16 (the size 4x4's code) */
+	const uint16_t *const *pose_frames;      /* each pose: 16 indexes into sprite_cells (the atlas's frame) */
+	const uint8_t (*sprite_cells)[128];
+	const uint16_t *sprite_palette;
+	unsigned sprite_palette_first;
+	unsigned first_tile_code, tile_kinds;    /* kind k: tiles first + k * 16 + ty * 4 + tx */
+	const uint16_t *const *tile_frames;      /* each kind: 4 indexes into tile_cells (2x2 cells) */
+	const uint8_t (*tile_cells)[128];
+	const uint16_t *tile_palette;
+	unsigned tile_palette_first;
+} custom_art_set;
+
+typedef struct
+{
+	unsigned rows, width;                    /* the map's rows and bytes a row */
+	unsigned blocks_size, map_size;          /* the buffers' bytes the overlays take */
+	bool copy_floor;                         /* blocks carry the host's floor row (33 bytes) or not (17) */
+	void (*build_blocks)(uint8_t *blocks, const uint8_t (*floor_cells)[16]);
+	void (*build_map)(uint8_t *map);
+} custom_map_def;
+
+typedef struct
+{
+	void (*reset)(void);                     /* as the area starts */
+	void (*update)(bool ready);              /* each spawn_enemies frame of the play */
+	void (*hits)(void);                      /* before draw_sprites */
+	void (*draw)(void);                      /* the end of draw_sprites */
+	void (*describe)(char *text, size_t size);
+	void (*leave)(void);                     /* between frames: the game ends once the boss's area has */
+} custom_boss_ops;
+
+typedef struct
+{
+	uint8_t custom_id;
+	void (*reset)(void);                     /* the stage's state back to its start */
+	unsigned (*wave_step)(int32_t camera);    /* the camera (from the origin): the enemies of the wave that starts now, else 0 */
+	void (*enemy_defeated)(void);
+	unsigned (*enemies_alive)(void);
+	bool (*waves_done)(void);                /* every wave started */
+	int32_t (*camera_limit)(void);           /* furthest the camera may scroll, from the origin */
+	int32_t (*slide)(int32_t *speed, int32_t walked_dx);    /* NULL: no ice */
+	void (*host_quiet)(void);                /* the host's own events switched off, each frame of the play */
+	const custom_art_set *art;
+	const custom_map_def *map;
+	const custom_boss_ops *boss;
+} custom_stage_ops;
+
+const custom_stage_ops *custom_stage_on(void);                /* the active stage's, on its host stage in a game; else NULL */
+const custom_stage_ops *custom_stage_ops_current(void);       /* the selected stage's (even off its host), or NULL */
+
+/* The custom stage's glue (custom_glue.c: the waves and scroll lock), called from the overrides in
    wide.c (the area's start, the spawns) and wide_turtles.c (after the turtles' run); each does nothing with the stage off */
 void custom_glue_area_start(void);
 void custom_glue_spawn(void);
@@ -205,6 +260,7 @@ bool custom_glue_active(void);    /* the custom stage is on and its play is runn
 
 /* The custom stage's boss, Tora (custom_boss.c): reset as the area starts, updated each spawn_enemies frame once
    'ready', drawn at the end of draw_sprites */
+extern const custom_boss_ops tora_boss_ops;    /* Tora's (custom_boss.c), stage 101's boss */
 void custom_boss_reset(void);
 void custom_boss_update(bool ready);
 void custom_boss_draw(void);
