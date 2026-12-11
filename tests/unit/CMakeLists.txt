@@ -5,12 +5,12 @@ foreach(source IN LISTS TMNT_UNIT_TESTS)
 	get_filename_component(name ${source} NAME_WE)
 	add_executable(${name} ${source})
 	target_include_directories(${name} PRIVATE
-    ${CMAKE_SOURCE_DIR}
-    ${CMAKE_SOURCE_DIR}/custom
-    ${CMAKE_SOURCE_DIR}/custom/entities
-    ${CMAKE_SOURCE_DIR}/custom/stages
-    ${CMAKE_SOURCE_DIR}/custom/bosses
-)
+		${CMAKE_SOURCE_DIR}
+		${CMAKE_SOURCE_DIR}/custom
+		${CMAKE_SOURCE_DIR}/custom/entities
+		${CMAKE_SOURCE_DIR}/custom/stages
+		${CMAKE_SOURCE_DIR}/custom/bosses
+	)
 	if(TARGET tmnt_custom)
 		target_link_libraries(${name} PRIVATE tmnt_custom)
 	endif()

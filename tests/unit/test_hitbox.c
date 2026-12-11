@@ -72,6 +72,15 @@ static void test_flip(void)
     check(hit(att, true,  a, (hit_pos){ 90, 0, 0 }), true,  "flip: flipped hits target at -10");
 }
 
+static void test_extreme_coordinates(void)
+{
+    /* Differences larger than int16_t must not wrap around into a false hit. */
+    check(hit((hit_pos){ 30000, 0, 0 }, false, A, (hit_pos){ -30000, 0, 0 }), false, "wide x gap misses");
+    check(hit((hit_pos){ 0, 30000, 0 }, false, A, (hit_pos){ 0, -30000, 0 }), false, "wide depth gap misses");
+    check(hit((hit_pos){ 0, 0, 0 }, true, (hit_attack){ -32768, 0, 16, 32, 16 }, (hit_pos){ 0, 0, 0 }), false,
+          "flipped a.x of -32768 does not wrap");
+}
+
 static void test_negative_depth(void)
 {
     hit_attack a = A;
@@ -87,6 +96,7 @@ int main(void)
     test_x_axis();
     test_height_axis();
     test_flip();
+    test_extreme_coordinates();
     test_negative_depth();
     if (failed) {
         printf("%d assertion(s) failed!\n", failed);
