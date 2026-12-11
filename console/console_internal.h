@@ -198,6 +198,7 @@ void draw_power_on(void);
 void custom_glue_area_start(void);
 void custom_glue_spawn(void);
 void custom_glue_after_turtles(void);
+void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */
 
 /* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers
    start; any other area start takes it away), called from wide.c's start_area_layers */

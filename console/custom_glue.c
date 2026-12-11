@@ -140,6 +140,37 @@ void custom_glue_spawn(void)
 
 /* turtle_run_all, after the turtles' run: the street's later scroll segments never begin (segment 0 again), the
    screen may not go past what the waves allow, and the street's TV and Bebop's lines stay off */
+/* Ice (SNOW_ICE_DECEL): a turtle that walked keeps its speed, and once the stick is released it slides on, slowing,
+   until it stops or meets a wall. Only on the ground standing or walking (routine 0 or 1, state 0): the attack, hit and jump
+   routines clear the slide. A slide never carries the turtle out of the screen: turtle_run_all clamps x after
+   turtle_move. */
+#define TURTLE_SLOTS       4u
+#define WALL_CONTACTS      0x28u    /* the sides' contacts (as turtle_move reads them) */
+
+static fx_t slide[TURTLE_SLOTS];
+
+void custom_glue_ice(uint32_t object, int32_t walked_dx)
+{
+	const uint32_t slot = (object - OBJECT_ADDRESS(0)) / 0x50u;
+
+	if (slot >= TURTLE_SLOTS)
+		return;
+	if (!snow_park_on() || scene != SCENE_PLAY || OBJECT(object)->routine > 1u || OBJECT(object)->state != 0u
+		|| OBJECT(object)->height_whole != OBJECT(object)->floor_height)
+	{
+		slide[slot] = 0;
+		return;
+	}
+	{
+		const fx_t extra = snow_park_slide(&slide[slot], (fx_t)walked_dx);
+
+		if (extra != 0 && (OBJECT(object)->contacts & WALL_CONTACTS) != 0u)
+			slide[slot] = 0;    /* (a wall stops it) */
+		else
+			OBJECT(object)->x += (uint32_t)(int32_t)extra;
+	}
+}
+
 void custom_glue_after_turtles(void)
 {
 	uint32_t limit = 0;
