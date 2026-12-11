@@ -77,18 +77,33 @@ SHOGUN_HANEBI_RED = (220, 40, 40)         # red hanebi stripe
 # Drawing helpers - using literal RGBA colors
 # ---------------------------------------------------------------------------
 
-def draw_tora_head(draw: ImageDraw.Draw, head_x: int, head_y: int) -> None:
-    """Draw Tora's white tiger head."""
-    # Main head (white fur)
-    draw.ellipse([head_x - 24, head_y - 8, head_x + 20, head_y + 16], fill=TORA_WHITE)
+def draw_tora_head(draw: ImageDraw.Draw, head_x: int, head_y: int, eye_color: tuple = None) -> None:
+    """Draw Tora's head with white tiger stripes facing left."""
+    if eye_color is None:
+        eye_color = TORA_EYE
 
-    # Left eye
-    left_eye_rect = [head_x - 16, head_y + 2, head_x + 4, head_y + 10]
-    draw.ellipse(left_eye_rect, fill=TORA_EYE)
+    # Head circle (white fur)
+    draw.ellipse([head_x - 18, head_y - 18, head_x + 18, head_y + 18], fill=TORA_WHITE)
 
-    # Right eye
-    right_eye_rect = [head_x + 8, head_y + 2, head_x + 24, head_y + 10]
-    draw.ellipse(right_eye_rect, fill=TORA_EYE)
+    # Ear stripes (black)
+    left_ear = [head_x - 14, head_y - 20, head_x - 10, head_y - 6]
+    right_ear = [head_x + 2, head_y - 20, head_x + 6, head_y - 6]
+    draw.polygon(left_ear, fill=TORA_STRIPE)
+    draw.polygon(right_ear, fill=TORA_STRIPE)
+
+    # Left eye (open)
+    left_eye_rect = [head_x - 10, head_y + 4, head_x + 2, head_y + 10]
+    draw.ellipse(left_eye_rect, fill=eye_color)
+    draw.ellipse([head_x - 5, head_y + 6, head_x - 1, head_y + 8], fill=TORA_STRIPE)
+
+    # Right eye (open)
+    right_eye_rect = [head_x + 4, head_y + 4, head_x + 16, head_y + 10]
+    draw.ellipse(right_eye_rect, fill=eye_color)
+    draw.ellipse([head_x + 8, head_y + 6, head_x + 10, head_y + 8], fill=TORA_STRIPE)
+
+    # Nose (black)
+    nose = [head_x - 2, head_y + 14, head_x + 4, head_y + 20]
+    draw.ellipse(nose, fill=TORA_NOSE)
 
 
 def draw_shogun_head(draw: ImageDraw.Draw, head_x: int, head_y: int) -> None:
@@ -173,32 +188,41 @@ def draw_shogun_tail(draw: ImageDraw.Draw, tail_start_x: int, tail_start_y: int)
     ], fill=SHOGUN_HANEBI_RED)
 
 
-def draw_tora_body(draw: ImageDraw.Draw, body_left: int, head_y_offset: int) -> None:
-    """Draw Tora's white body with black stripes."""
-    # Main torso (white fur)
-    draw.rectangle([body_left - 2, head_y_offset + 18, body_left + 34, head_y_offset + 26], fill=TORA_WHITE)
+def draw_tora_body(draw: ImageDraw.Draw, body_left: int, body_top: int, body_width: int = 56) -> None:
+    """Draw Tora's body with stripes facing left."""
+    # Main body (white fur)
+    draw.rectangle([body_left, body_top, body_left + body_width, body_top + 20], fill=TORA_WHITE)
 
-    # Black stripe on chest
-    draw.rectangle([body_left + 8, head_y_offset + 22, body_left + 28, head_y_offset + 25], fill=TORA_STRIPE)
-
-    # Lighter stripe below
-    draw.rectangle([body_left + 6, head_y_offset + 26, body_left + 30, head_y_offset + 29], fill=TORA_STRIPE_LIGHT)
+    # Body stripes (black and light gray)
+    stripe_height = 8
+    for i in range(3):
+        y = body_top + 6 + i * stripe_height
+        if i % 2 == 0:
+            draw.rectangle([body_left, y, body_left + body_width - 4, y + stripe_height], fill=TORA_STRIPE)
+        else:
+            draw.rectangle([body_left + 8, y, body_left + body_width - 12, y + stripe_height], fill=TORA_STRIPE_LIGHT)
 
 
 def draw_tora_paws(draw: ImageDraw.Draw, paw_x: int, paw_y: int) -> None:
-    """Draw Tora's paw pad."""
-    draw.ellipse([paw_x - 8, paw_y, paw_x + 4, paw_y + 6], fill=TORA_PAWS)
+    """Draw Tora's paws at a given position."""
+    # Four paw prints (front and back)
+    for dx in [-12, 0]:
+        px = paw_x + dx
+        draw.ellipse([px - 8, paw_y - 6, px + 4, paw_y + 4], fill=TORA_PAWS)
+        # Paw pad (lighter)
+        draw.rectangle([px + 1, paw_y - 3, px + 5, paw_y + 4], fill=TORA_WHITE)
 
 
 def draw_tora_tail(draw: ImageDraw.Draw, tail_start_x: int, tail_start_y: int) -> None:
-    """Draw Tora's striped tail."""
+    """Draw Tora's tail (white with black outline)."""
+    # Default relaxed tail points
     tail_points = [
         (tail_start_x, tail_start_y),
-        (tail_start_x + 8, tail_start_y - 6),
-        (tail_start_x + 14, tail_start_y - 10),
-        (tail_start_x + 20, tail_start_y - 14),
+        (tail_start_x + 8, tail_start_y - 4),
+        (tail_start_x + 12, tail_start_y - 6),
+        (tail_start_x + 16, tail_start_y - 8),
     ]
-    draw.polygon(tail_points, fill=TORA_TAIL)
+    draw.polygon(tail_points, fill=TORA_TAIL, outline=TORA_TAIL_OUTLINE)
 
 
 # ---------------------------------------------------------------------------

@@ -26,8 +26,8 @@ TEST(test_init_idle) {
         tests_failed = 1;
         return;
     }
-    if (s.hit_points != SHOGUN_MAX_HEALTH) {
-        printf("  Expected hit_points %d, got %d\n", SHOGUN_MAX_HEALTH, s.hit_points);
+    if (s.hit_points != SHOGUN_MAX_HIT_POINTS) {
+        printf("  Expected hit_points %d, got %d\n", SHOGUN_MAX_HIT_POINTS, s.hit_points);
         tests_failed = 1;
         return;
     }
@@ -199,7 +199,7 @@ TEST(test_charge_velocity) {
     }
 
     if (s.vel_x != SHOGUN_CHARGE_SPEED) {
-        printf("  Expected vel_x %d (facing 1 * charge speed), got %ld\n",
+        printf("  Expected vel_x %d (facing 1 * charge speed), got %d\n",
                SHOGUN_CHARGE_SPEED, fx_whole(s.vel_x));
         tests_failed = 1;
         return;
@@ -350,69 +350,46 @@ TEST(test_hit_clears_charge_velocity) {
     }
 }
 
-/* Test: hit in HURT state is ignored */
-TEST(test_damage_accumulates_during_hurt) {
+/* Test: a hit in HURT is ignored; after the hurt time hits count again, down to DEFEATED */
+TEST(test_hit_ignored_in_hurt) {
     boss_shogun s;
     shogun_init(&s, FX(96), FX(48));
 
-    printf("  Initial: stance=%d, health=%u\n", s.stance, s.hit_points);
-
-    /* First hit deals damage and transitions to HURT */
-    bool result = shogun_take_hit(&s, 2);
-
-    printf("  After first hit: stance=%d, timer=%u, health=%u\n", s.stance, s.timer, s.hit_points);
-
-    if (!result || s.stance != SHOGUN_HURT) {
-        printf("  First hit should deal damage and enter HURT state\n");
+    if (!shogun_take_hit(&s, 2) || s.stance != SHOGUN_HURT || s.hit_points != SHOGUN_MAX_HIT_POINTS - 2) {
+        printf("  First hit should deal damage and enter HURT\n");
         tests_failed = 1;
         return;
     }
 
-    /* Stay in HURT for partial duration */
     for (uint16_t i = 0; i < SHOGUN_HURT_FRAMES / 2; i++) {
         shogun_update(&s, FX(320));
     }
 
-    printf("  After updates: stance=%d, timer=%u\n", s.stance, s.timer);
-
-    /* Second hit should still deal damage while in HURT */
-    result = shogun_take_hit(&s, 2);
-
-    if (!result) {
-        printf("  Hit during HURT should be accepted (returns true)\n");
+    if (shogun_take_hit(&s, 2) || s.hit_points != SHOGUN_MAX_HIT_POINTS - 2 || s.stance != SHOGUN_HURT) {
+        printf("  A hit during HURT must be ignored (false, no damage)\n");
         tests_failed = 1;
         return;
     }
 
-    printf("  After second hit: health=%u\n", s.hit_points);
-
-    /* Health should have decreased */
-    if (s.hit_points != SHOGUN_MAX_HEALTH - 4) {
-        printf("  Health should be %u, got %u\n", SHOGUN_MAX_HEALTH - 4, s.hit_points);
+    /* The ignored hit does not restart the hurt time: HURT still ends 30 frames after the first hit */
+    for (uint16_t i = SHOGUN_HURT_FRAMES / 2; i < SHOGUN_HURT_FRAMES; i++) {
+        shogun_update(&s, FX(320));
+    }
+    if (s.stance != SHOGUN_IDLE) {
+        printf("  HURT should end after %d frames, stance %d\n", SHOGUN_HURT_FRAMES, s.stance);
         tests_failed = 1;
         return;
     }
 
-    if (s.stance != SHOGUN_HURT) {
-        printf("  Should remain in HURT state\n");
-        tests_failed = 1;
-        return;
-    }
-
-    /* Continue hitting until defeated */
-    uint8_t hits_needed = (s.hit_points - 1) / 2 + 1;
-    for (uint16_t i = 0; i < hits_needed; i++) {
+    /* Hit again each time he recovers, until defeated */
+    for (int guard = 0; guard < 100 && s.stance != SHOGUN_DEFEATED; guard++) {
         shogun_take_hit(&s, 2);
+        for (uint16_t i = 0; i < SHOGUN_HURT_FRAMES && s.stance == SHOGUN_HURT; i++) {
+            shogun_update(&s, FX(320));
+        }
     }
-
-    if (s.stance != SHOGUN_DEFEATED) {
-        printf("  Expected stance SHOGUN_DEFEATED\n");
-        tests_failed = 1;
-        return;
-    }
-
-    if (s.hit_points != 0) {
-        printf("  Health should be 0, got %u\n", s.hit_points);
+    if (s.stance != SHOGUN_DEFEATED || s.hit_points != 0) {
+        printf("  Expected DEFEATED with 0 hit points, got stance %d, %u\n", s.stance, s.hit_points);
         tests_failed = 1;
         return;
     }
@@ -426,9 +403,12 @@ TEST(test_hit_ignored_in_defeated) {
     printf("  Initial: stance=%d, health=%u\n", s.stance, s.hit_points);
 
     /* Keep hitting until defeated */
-    do {
+    for (int guard = 0; guard < 100 && s.stance != SHOGUN_DEFEATED; guard++) {
         shogun_take_hit(&s, 2);
-    } while (s.stance != SHOGUN_DEFEATED);
+        for (uint16_t i = 0; i < SHOGUN_HURT_FRAMES && s.stance == SHOGUN_HURT; i++) {
+            shogun_update(&s, FX(320));
+        }
+    }
 
     printf("  After defeating: health=%u, stance=%d\n", s.hit_points, s.stance);
 
@@ -468,7 +448,7 @@ TEST(test_lethal_hit_defeated) {
     shogun_init(&s, FX(96), FX(48));
 
     /* Take one hit that exceeds remaining health */
-    uint8_t damage = SHOGUN_MAX_HEALTH + 10;
+    uint8_t damage = SHOGUN_MAX_HIT_POINTS + 10;
     bool result = shogun_take_hit(&s, damage);
 
     if (s.stance != SHOGUN_DEFEATED) {
@@ -519,7 +499,7 @@ TEST(test_arena_clamp_position) {
     }
 
     if (s.pos_x > FX(200)) {
-        printf("  Expected pos_x <= arena_max_x %d, got %ld\n",
+        printf("  Expected pos_x <= arena_max_x %d, got %d\n",
                fx_whole(s.arena_max_x), fx_whole(s.pos_x));
         tests_failed = 1;
         return;
@@ -533,7 +513,7 @@ TEST(test_arena_clamp_position) {
     }
 
     if (s.pos_x < FX(100)) {
-        printf("  Expected pos_x >= arena_min_x %d, got %ld\n",
+        printf("  Expected pos_x >= arena_min_x %d, got %d\n",
                fx_whole(s.arena_min_x), fx_whole(s.pos_x));
         tests_failed = 1;
         return;
@@ -578,7 +558,7 @@ int main(void) {
     RUN_TEST(test_charge_live_after_windup);
     RUN_TEST(test_slash_live_window);
     RUN_TEST(test_hit_clears_charge_velocity);
-    RUN_TEST(test_damage_accumulates_during_hurt);
+    RUN_TEST(test_hit_ignored_in_hurt);
     RUN_TEST(test_hit_ignored_in_defeated);
     RUN_TEST(test_lethal_hit_defeated);
     RUN_TEST(test_arena_clamp_position);

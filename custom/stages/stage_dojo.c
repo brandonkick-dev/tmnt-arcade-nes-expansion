@@ -12,7 +12,6 @@ void dojo_reset(dojo_state *s) {
     s->next_wave = 0;
     s->enemies_alive = 0;
     s->clock = 0;
-    s->host_stage = 1;   /* registry fallback for snow park -> dojo */
 }
 
 int dojo_step(dojo_state *s, fx_t wanted_dx) {
@@ -37,7 +36,6 @@ int dojo_step(dojo_state *s, fx_t wanted_dx) {
         if (s->camera_x >= dojo_waves[s->next_wave].trigger_x) {
             s->camera_x = dojo_waves[s->next_wave].trigger_x;
             s->enemies_alive = dojo_waves[s->next_wave].count;
-            s->clock = 0;  /* Reset hazard clock when wave starts */
             int idx = s->next_wave;
             s->next_wave++;
             return idx;

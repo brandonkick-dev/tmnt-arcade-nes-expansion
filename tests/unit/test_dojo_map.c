@@ -76,11 +76,11 @@ static void test_floor_rows(void)
             const uint8_t *cell = &map[r * DOJO_MAP_WIDTH + c * 2];
             uint16_t address = (cell[0] << 8) | cell[1];
 
-            /* At row 16, panel columns use address 32; all other rows use address 16 */
-            if ((r == 16) && ((c >= 11 && c <= 13) || (c >= 22 && c <= 24))) {
-                check(address, 32, "panel block", r, c);
+            /* Panel columns use the panel block (offset 34) in every floor row; the rest the floor block (17) */
+            if (((c >= 11 && c <= 13) || (c >= 22 && c <= 24))) {
+                check(address, 2 * DOJO_BLOCK_BYTES, "panel block", r, c);
             } else {
-                check(address, 16, "floor block", r, c);
+                check(address, 1 * DOJO_BLOCK_BYTES, "floor block", r, c);
             }
         }
     }
@@ -112,8 +112,14 @@ static void test_panel_columns(void)
         const uint8_t *cell = &map[16 * DOJO_MAP_WIDTH + col * 2];
         uint16_t address = (cell[0] << 8) | cell[1];
 
-        /* Should be panel block offset 32 */
-        check(address, 32, "panel block", 16, col);
+        /* Should be panel block offset 34 */
+        check(address, 2 * DOJO_BLOCK_BYTES, "panel block", 16, col);
+    }
+
+    /* The strips run the whole floor: the last row has them too */
+    for (uint32_t i = 0; i < num_panel_cols; i++) {
+        const uint8_t *cell = &map[31 * DOJO_MAP_WIDTH + panel_cols[i] * 2];
+        check((cell[0] << 8) | cell[1], 2 * DOJO_BLOCK_BYTES, "panel block", 31, panel_cols[i]);
     }
 
     /* Check that non-panel columns in row 16 are floor */
@@ -126,8 +132,8 @@ static void test_panel_columns(void)
         const uint8_t *cell = &map[16 * DOJO_MAP_WIDTH + col * 2];
         uint16_t address = (cell[0] << 8) | cell[1];
 
-        /* Should be floor block offset 16 */
-        check(address, 16, "floor block", 16, col);
+        /* Should be floor block offset 17 */
+        check(address, 1 * DOJO_BLOCK_BYTES, "floor block", 16, col);
     }
 }
 
@@ -137,13 +143,13 @@ static void test_valid_block_offsets(void)
 
     dojo_map_build_map(map);
 
-    /* Every entry should be a valid block offset (0, 16, or 32) */
+    /* Every entry should be a valid block offset (0, 17 or 34) */
     for (uint32_t r = 0; r < DOJO_MAP_ROWS; r++) {
         for (uint32_t c = 0; c < DOJO_MAP_COLS; c++) {
             const uint8_t *cell = &map[r * DOJO_MAP_WIDTH + c * 2];
             uint16_t address = (cell[0] << 8) | cell[1];
 
-            if (address != 0 && address != 16 && address != 32) {
+            if (address != 0 && address != DOJO_BLOCK_BYTES && address != 2 * DOJO_BLOCK_BYTES) {
                 printf("FAIL: invalid block offset %u at row %u col %u\n",
                        (unsigned)address, (unsigned)r, (unsigned)c);
                 failed++;

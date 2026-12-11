@@ -15,7 +15,7 @@ void shogun_init(boss_shogun *s, fx_t x, fx_t y) {
     s->pos_x = x;
     s->pos_y = y;
     s->vel_x = 0;
-    s->hit_points = SHOGUN_MAX_HEALTH;
+    s->hit_points = SHOGUN_MAX_HIT_POINTS;
     s->attacks_done = 0;
     s->timer = 0;
     s->stance = SHOGUN_IDLE;
@@ -109,8 +109,8 @@ void shogun_update(boss_shogun *s, fx_t target_x) {
 }
 
 bool shogun_take_hit(boss_shogun *s, uint8_t damage) {
-    /* Ignore hits during DEFEATED state only */
-    if (s->stance == SHOGUN_DEFEATED) {
+    /* Ignored in HURT and DEFEATED, as Tora's */
+    if (s->stance == SHOGUN_DEFEATED || s->stance == SHOGUN_HURT) {
         return false;
     }
 
@@ -130,7 +130,6 @@ bool shogun_take_hit(boss_shogun *s, uint8_t damage) {
     if (s->hit_points == 0) {
         shogun_set_mode(s, SHOGUN_DEFEATED);
     } else {
-        s->timer = 0;
         shogun_set_mode(s, SHOGUN_HURT);
     }
 

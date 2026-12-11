@@ -22,27 +22,17 @@ void dojo_map_build_map(uint8_t map[DOJO_MAP_ROWS * DOJO_MAP_WIDTH])
         for (uint32_t c = 0; c < DOJO_MAP_COLS; c++) {
             uint8_t *cellp = &map[r * DOJO_MAP_WIDTH + c * 2];
 
-            /*
-             * Map address encoding: each cell points to a location in the blocks array.
-             * Wall rows 0-15 all use address 0 (points to wall block's attr byte).
-             * Floor rows 16-31 use shared address 16, except panel columns at row 16 only.
-             * Panel columns are hazard strips: x=352-447 and x=704-799 (columns 11-13 and 22-24).
-             * These panels appear ONLY in the dojo floor row (row 16), not all rows.
-             */
+            /* Entry: offset of a block from the blocks array (blocks are DOJO_BLOCK_BYTES apart).
+             * Rows 0-15 wall; rows 16-31 floor, except the panel block in the hazard strips
+             * (stage x 352-447 and 704-799: columns 11-13 and 22-24 of 32 px). */
             uint16_t address;
 
             if (r < 16) {
-                /* Wall rows: always address 0 */
-                address = 0x0000;
-            } else if (r == 16 && ((c >= 11 && c <= 13) || (c >= 22 && c <= 24))) {
-                /* Panel hazard columns at row 16 only */
-                address = 0x0020;
-            } else if (r == 16) {
-                /* Floor row 16, non-hazard columns */
-                address = 0x0010;
+                address = 0 * DOJO_BLOCK_BYTES;
+            } else if ((c >= 11 && c <= 13) || (c >= 22 && c <= 24)) {
+                address = 2 * DOJO_BLOCK_BYTES;
             } else {
-                /* Floor rows 17-31: all use shared address 16 */
-                address = 0x0010;
+                address = 1 * DOJO_BLOCK_BYTES;
             }
 
             cellp[0] = (address >> 8) & 0xFF;

@@ -21,7 +21,6 @@ typedef struct {
     uint8_t next_wave;
     uint8_t enemies_alive;
     uint16_t clock;
-    uint8_t host_stage;   /* registry host stage for fallback */
 } dojo_state;
 
 void dojo_reset(dojo_state *s);                 /* all zero */
