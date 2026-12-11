@@ -1,10 +1,10 @@
-/* Test for snow_park_camera_limit.
+/* Test for snow_park_slide (Ice slide).
 
    Rules from BOLT_PLAN:
-   - After reset it is FX(256)
-   - After stepping into wave 0 it is FX(256)
-   - After defeating all 3 it is FX(896)
-   - After all three waves are beaten it is FX(2048)
+   - Speed 0, walk 0x200: returns 0, speed 0x200
+   - Then walk 0: should decelerate -0x10 per frame
+   - After 31 more calls (decay of 31*0x10 = 0x310), speed reaches 0 and stays 0
+   - Walk -0x500 sets speed -0x300 (clamped)
 */
 
 #include <stdio.h>
@@ -25,6 +25,17 @@ static void check_int(int got, int expected, const char *msg) {
         printf("FAIL: %s (got %d, expected %d)\n", msg, got, expected);
         failed++;
     }
+}
+
+static void check_fxf(fx_t got, fx_t expected, const char *msg) {
+    if (got != expected) {
+        printf("FAIL: %s (got 0x%X (%d), expected 0x%X (%d))\n", msg, (unsigned)got, (int)got, (unsigned)expected, (int)expected);
+        failed++;
+    }
+}
+
+static void check_slide_int(fx_t *speed, fx_t walk, const char *msg) {
+    return;  /* placeholder - use direct asserts below */
 }
 
 int main(void) {
@@ -71,6 +82,41 @@ int main(void) {
         snow_park_enemy_defeated(&state);
     }
     check(snow_park_camera_limit(&state), FX(2048), "after all three waves => FX(2048)");
+
+    /* --- snow_park_slide tests --- */
+
+    fx_t slide_speed = 0;
+    fx_t ret;
+
+    /* Test 1: Speed 0, walk 0x200 -> returns 0, speed becomes 0x200 (clamped) */
+    ret = snow_park_slide(&slide_speed, 0x200);
+    check_fxf(ret, 0, "Test 1a: returns 0 while walking");
+    check_fxf(slide_speed, 0x200, "speed is 0x200 after walk");
+
+    /* Test 2: Then walk 0 -> should decelerate by FX(0x10) per frame */
+    ret = snow_park_slide(&slide_speed, 0);
+    check_fxf(ret, 0x1F0, "Test 2a: first step returns decayed speed");
+    check_fxf(slide_speed, 0x1F0, "speed is 0x1F0 after decay");
+
+    /* Test 3: After 31 more calls - track speed from where we left off */
+    fx_t current_speed = slide_speed;  /* Already decayed in Test 2a */
+    for (int i = 0; i < 31; i++) {
+        ret = snow_park_slide(&slide_speed, 0);
+        /* Expected is either current_speed - 16 or 0 if already near zero */
+        fx_t expected = fx_toward_zero(current_speed, 16);
+        check_fxf(ret, expected, "Test 3: returns decayed speed each step");
+        current_speed = slide_speed;  /* Update for next iteration */
+    }
+    /* From 0x1F0, decay by 0x10 each frame for 31 frames: 0x1F0 - 31*0x10 = 0 */
+    check_fxf(slide_speed, 0, "speed reaches 0 after decay");
+
+    /* Test 4: Walk -0x500 -> sets speed -0x300 (clamped) */
+    slide_speed = 0;
+    ret = snow_park_slide(&slide_speed, -0x500);
+    check_fxf(ret, 0, "Test 4a: returns 0 while walking negative");
+    check_fxf(slide_speed, -0x300, "speed clamped to -0x300");
+
+    /* --- end snow_park_slide tests --- */
 
     if (failed) {
         printf("%d assertion(s) failed!\n", failed);
