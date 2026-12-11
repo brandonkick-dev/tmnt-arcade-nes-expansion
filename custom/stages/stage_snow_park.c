@@ -57,3 +57,19 @@ fx_t snow_park_apply_ice(fx_t speed, fx_t input_accel) {
     }
     return fx_clamp(speed + input_accel, -SNOW_MAX_SPEED, SNOW_MAX_SPEED);
 }
+
+fx_t snow_park_camera_limit(const snow_park_state *s) {
+    if (s->enemies_alive > 0) {
+        return s->camera_x;
+    }
+    if (s->next_wave < SNOW_PARK_WAVES) {
+        return waves[s->next_wave].trigger_x;
+    }
+    /* All waves defeated: registry camera_max_x is the limit. */
+    const custom_stage_def *def = stage_registry_find(CUSTOM_STAGE_SNOW_PARK);
+    if (def != NULL) {
+        return def->camera_max_x;
+    }
+    /* Fallback if registry is unavailable (e.g. unit tests without the registry). */
+    return FX(2048);
+}

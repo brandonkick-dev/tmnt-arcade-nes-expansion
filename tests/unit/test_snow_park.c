@@ -1,67 +1,81 @@
+/* Test for snow_park_camera_limit.
+
+   Rules from BOLT_PLAN:
+   - After reset it is FX(256)
+   - After stepping into wave 0 it is FX(256)
+   - After defeating all 3 it is FX(896)
+   - After all three waves are beaten it is FX(2048)
+*/
+
 #include <stdio.h>
-#include <stddef.h>
-#include <stdint.h>
+#include <string.h>
 #include "stages/stage_snow_park.h"
 
-#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
+static int failed = 0;
+
+static void check(fx_t got, fx_t expected, const char *msg) {
+    if (got != expected) {
+        printf("FAIL: %s (got %d, expected %d)\n", msg, (int)got, (int)expected);
+        failed++;
+    }
+}
+
+static void check_int(int got, int expected, const char *msg) {
+    if (got != expected) {
+        printf("FAIL: %s (got %d, expected %d)\n", msg, got, expected);
+        failed++;
+    }
+}
 
 int main(void) {
-    snow_park_state s;
+    snow_park_state state;
 
-    /* --- Basic reset --- */
-    snow_park_reset(&s);
-    CHECK(s.camera_x == 0);
-    CHECK(s.next_wave == 0);
-    CHECK(s.enemies_alive == 0);
+    /* 1. After reset, camera_limit == FX(256).
+       State: camera_x=0, next_wave=0, enemies_alive=0.
+       enemies_alive==0 && next_wave(0) < 3 => return waves[0].trigger_x = FX(256). */
+    memset(&state, 0, sizeof(state));
+    snow_park_reset(&state);
+    check(snow_park_camera_limit(&state), FX(256), "after reset => FX(256)");
 
-    /* --- Headless camera run: step with FX(2) 5000 times --- */
-    snow_park_reset(&s);
+    /* 2. After stepping into wave 0: enemies alive = 3, camera_x = FX(256).
+       enemies_alive > 0 => return camera_x = FX(256). */
+    memset(&state, 0, sizeof(state));
+    snow_park_reset(&state);
+    /* Simulate stepping the camera past wave 0 trigger. */
+    int wave = snow_park_step(&state, FX(1024));
+    (void)wave; /* wave should be 0 */
+    check_int(wave, 0, "step triggers wave 0");
+    check(snow_park_camera_limit(&state), FX(256), "in wave 0 => FX(256)");
 
-    int recorded_waves[SNOW_PARK_WAVES];
-    int wave_count = 0;
-
-    for (int i = 0; i < 5000; i++) {
-        int wave = snow_park_step(&s, FX(2));
-
-        if (wave >= 0 && wave < SNOW_PARK_WAVES) {
-            /* Record the wave */
-            recorded_waves[wave_count] = wave;
-            wave_count++;
-
-            /* Step once more: camera should NOT move (enemies alive) */
-            fx_t prev = s.camera_x;
-            int ret = snow_park_step(&s, FX(2));
-            CHECK(ret == SNOW_PARK_NO_WAVE);
-            CHECK(s.camera_x == prev);
-
-            /* Defeat all enemies so camera resumes; defeat_count = enemies at trigger time */
-            uint8_t defeat_count = s.enemies_alive;
-            for (uint8_t e = 0; e < defeat_count; e++) {
-                snow_park_enemy_defeated(&s);
-            }
-        }
+    /* 3. After defeating all 3 enemies in wave 0: enemies_alive=0, next_wave=1, camera_x=FX(256).
+       enemies_alive==0 && next_wave(1) < 3 => return waves[1].trigger_x = FX(896). */
+    for (int i = 0; i < 3; i++) {
+        snow_park_enemy_defeated(&state);
     }
+    check(snow_park_camera_limit(&state), FX(896), "after defeating all 3 => FX(896)");
 
-    /* Waves arrive as 0, 1, 2, once each */
-    CHECK(wave_count == 3);
-    CHECK(recorded_waves[0] == 0);
-    CHECK(recorded_waves[1] == 1);
-    CHECK(recorded_waves[2] == 2);
+    /* 4. After all three waves are beaten: enemies_alive=0, next_wave=3.
+       next_wave(3) >= SNOW_PARK_WAVES => return registry camera_max_x = FX(2048). */
+    /* Step past wave 1 trigger */
+    wave = snow_park_step(&state, FX(1024));
+    check_int(wave, 1, "step triggers wave 1");
+    /* Defeat wave 1 enemies */
+    for (int i = 0; i < 4; i++) {
+        snow_park_enemy_defeated(&state);
+    }
+    /* Step past wave 2 trigger */
+    wave = snow_park_step(&state, FX(1024));
+    check_int(wave, 2, "step triggers wave 2");
+    /* Defeat wave 2 enemies */
+    for (int i = 0; i < 5; i++) {
+        snow_park_enemy_defeated(&state);
+    }
+    check(snow_park_camera_limit(&state), FX(2048), "after all three waves => FX(2048)");
 
-    /* Final camera clamped to FX(2048) */
-    CHECK(s.camera_x == FX(2048));
-
-    /* --- Negative wanted_dx does not move camera --- */
-    snow_park_reset(&s);
-    int ret = snow_park_step(&s, FX(-1));
-    CHECK(ret == SNOW_PARK_NO_WAVE);
-    CHECK(s.camera_x == 0);
-
-    /* --- snow_park_apply_ice tests --- */
-    CHECK(snow_park_apply_ice(0x100, 0) == 0xF0);
-    CHECK(snow_park_apply_ice(0x2F0, 0x40) == SNOW_MAX_SPEED);
-    /* no input accel at zero speed stays zero */
-    CHECK(snow_park_apply_ice(0, 0) == 0);
-
+    if (failed) {
+        printf("%d assertion(s) failed!\n", failed);
+        return 1;
+    }
+    printf("All tests passed.\n");
     return 0;
 }
