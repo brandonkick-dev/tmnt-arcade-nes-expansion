@@ -233,13 +233,28 @@ static void hold_steps(void)
 
 /* ---- the pages ---- */
 
+/* SNOWY CENTRAL PARK starts its game as the level select does, in area 2, by borrowing the level select's area: the one
+   the player had chosen there (or the first) is kept meanwhile and given back when the custom stage is over */
+static int level_area_kept;
+static bool level_area_borrowed;
+
+/* The custom stage is over (every way back to the menu, a game over, power on): stopped, its art put back, and the
+   level select's area as it was. A RESTART does not come here: it plays the same game again */
+void console_custom_stage_over(void)
+{
+	custom_stage_stop();
+	custom_art_restore();
+	if (level_area_borrowed)
+	{
+		console.level_area = level_area_kept;
+		level_area_borrowed = false;
+	}
+}
+
 static void open_page(int page, int choice)
 {
 	if (page == PAGE_MENU)
-	{
-		custom_stage_stop();    /* (every way back to the menu: SNOWY CENTRAL PARK is over) */
-		custom_art_restore();
-	}
+		console_custom_stage_over();    /* (every way back to the menu: SNOWY CENTRAL PARK is over) */
 	console.page = page;
 	console.choice = choice;
 	console.page_frames = 0;
@@ -371,6 +386,11 @@ static void menu_page(uint32_t pressed)
 				break;    /* (hidden in a LAN game) */
 			/* LEVEL SELECT's game in area 2 (the street, the host stage of the custom one), as level_select_page starts it */
 			console.level_select = true;
+			if (!level_area_borrowed)
+			{
+				level_area_kept = console.level_area;
+				level_area_borrowed = true;
+			}
 			console.level_area = 2;
 			console.ronin = false;
 			console.boss_rush = false;
@@ -1707,8 +1727,7 @@ void menu_overlay(console_picture *frame)
    choice, its first player the host's (the room's first device: player 1), the others coming in with START */
 void menu_power_on(bool lan_game)
 {
-	custom_stage_stop();
-	custom_art_restore();
+	console_custom_stage_over();
 	song = 0u;
 	song_frames = 0;
 	sound_song = sound_effect = sound_voice = 0;

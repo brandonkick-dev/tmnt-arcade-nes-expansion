@@ -461,8 +461,7 @@ static void slots_game_over(void)
 	console_set_mode_lives(MODE_ARCADE);
 	if (!console.restarting)
 	{
-		custom_stage_stop();    /* (a custom stage's game over; RESTART plays it again) */
-		custom_art_restore();
+		console_custom_stage_over();    /* (a custom stage's game over; RESTART plays it again) */
 		console.level_select = false;    /* (RESTART: LEVEL SELECT's game again, in its area, its turtle) */
 		console_same_turtle = -1;
 		console.ronin = false;

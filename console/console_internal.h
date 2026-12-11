@@ -198,6 +198,9 @@ void draw_power_on(void);
 void custom_glue_area_start(void);
 void custom_glue_spawn(void);
 void custom_glue_after_turtles(void);
+
+/* The custom stage is over (menu.c): stopped, its art restored, the level select's area as the player had it */
+void console_custom_stage_over(void);
 bool custom_glue_active(void);    /* the custom stage is on and its play is running */
 
 /* The custom stage's boss, Tora (custom_boss.c): reset as the area starts, updated each spawn_enemies frame once
