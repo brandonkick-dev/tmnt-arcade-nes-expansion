@@ -1,4 +1,5 @@
 #include "boss_tora.h"
+#include "boss_common.h"
 
 static void tora_set_mode(boss_tora *t, uint8_t mode) {
     t->mode = mode;
@@ -39,25 +40,7 @@ void tora_update(boss_tora *t, fx_t target_x) {
         break;
 
     case TORA_PATROL_WALK:
-        if (target_x != t->pos_x) {
-            t->facing = (target_x > t->pos_x) ? 1 : -1;
-        }
-        if (t->facing == 1) {
-            if (t->pos_x < target_x) {
-                t->pos_x += TORA_WALK_SPEED;
-                if (t->pos_x > target_x) {
-                    t->pos_x = target_x;
-                }
-            }
-        } else {
-            if (t->pos_x > target_x) {
-                t->pos_x -= TORA_WALK_SPEED;
-                if (t->pos_x < target_x) {
-                    t->pos_x = target_x;
-                }
-            }
-        }
-        t->pos_x = fx_clamp(t->pos_x, t->arena_min_x, t->arena_max_x);
+        boss_walk_toward(&t->pos_x, &t->facing, target_x, TORA_WALK_SPEED, t->arena_min_x, t->arena_max_x);
         if (t->timer >= TORA_PATROL_FRAMES) {
             if ((t->attacks_done & 1) == 0) {
                 /* Even attacks_done -> leap attack */
@@ -123,11 +106,7 @@ bool tora_take_hit(boss_tora *t, uint8_t damage) {
         return false;
     }
 
-    if (t->health > damage) {
-        t->health -= damage;
-    } else {
-        t->health = 0;
-    }
+    t->health = boss_hit_points_after(t->health, damage);
 
     t->pos_height = 0;
     t->breath_live = 0;

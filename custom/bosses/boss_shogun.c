@@ -1,4 +1,5 @@
 #include "boss_shogun.h"
+#include "boss_common.h"
 
 static void shogun_set_mode(boss_shogun *s, uint8_t mode) {
     s->stance = mode;
@@ -34,29 +35,7 @@ void shogun_update(boss_shogun *s, fx_t target_x) {
         break;
 
     case SHOGUN_PATROL_WALK:
-        /* Face the target */
-        if (target_x != s->pos_x) {
-            s->facing = (target_x > s->pos_x) ? 1 : -1;
-        }
-
-        /* Walk toward target, clamped to arena */
-        if (s->facing == 1) {
-            if (s->pos_x < target_x) {
-                s->pos_x += SHOGUN_WALK_SPEED;
-                if (s->pos_x > target_x) {
-                    s->pos_x = target_x;
-                }
-            }
-        } else {
-            if (s->pos_x > target_x) {
-                s->pos_x -= SHOGUN_WALK_SPEED;
-                if (s->pos_x < target_x) {
-                    s->pos_x = target_x;
-                }
-            }
-        }
-
-        s->pos_x = fx_clamp(s->pos_x, s->arena_min_x, s->arena_max_x);
+        boss_walk_toward(&s->pos_x, &s->facing, target_x, SHOGUN_WALK_SPEED, s->arena_min_x, s->arena_max_x);
 
         /* Decide which attack: even attacks_done -> charge, odd -> slash */
         if (s->timer >= SHOGUN_PATROL_FRAMES) {
@@ -118,11 +97,7 @@ bool shogun_take_hit(boss_shogun *s, uint8_t damage) {
     s->vel_x = 0;
 
     /* Subtract damage, no underflow */
-    if (s->hit_points > damage) {
-        s->hit_points -= damage;
-    } else {
-        s->hit_points = 0;
-    }
+    s->hit_points = boss_hit_points_after(s->hit_points, damage);
 
     /* Reset to ground and stop breath/projectile effects if any */
 
