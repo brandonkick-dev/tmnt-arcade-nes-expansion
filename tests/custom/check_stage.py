@@ -37,6 +37,7 @@ import numpy as np
 SKIP = 77
 SNOW_PEN = (82, 90, 115)    # snow_art_palette[1], RGB555 14698
 DOJO_PEN = 7365             # dojo_art_palette[1], the wall's light grey (BGR555: red in the low bits)
+SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB 255, 255, 206)
 PANEL_BRIGHT_RGB = (255, 99, 0)    # console/custom_stages.c PANEL_BRIGHT 0x019F
 PANEL_DIM_RGB = (74, 0, 0)         # PANEL_DIM 0x0009
 
@@ -151,6 +152,30 @@ def main():
             failures.append("Dojo in WIDE 3: fewer than two waves started by frame 12000: " + waves.get(12000, "?"))
         if not any(re.search(r"dojo wave 1 alive [1-4] camera 160", waves.get(frame, "")) for frame in every):
             failures.append(f"Dojo in WIDE {wide}: wave 1 never seen holding the camera at 160")
+
+    # Shogun (Task 3.13): once the waves are beaten he comes in, with 56 hit points, and his stances go round idle, walk,
+    # charge, slash (the text's stance 0-3), always inside the arena (turtle screen x 128 to 384) and drawn (his art's pen
+    # 8, the eyes' light yellow, is on the screen). His hits and defeat are Task 3.14's
+    seen_stances, drawn, outside = set(), 0, []
+    frames = list(range(8500, 9701, 20))
+    boss, pics = run(headless, assets, source, work, "shogun", "custom/dojo.actions", 9710, frames,
+                     os.path.join(source, "tests", "console", "snow_park_play.txt"))
+    mask = tuple(((SHOGUN_PEN >> shift) & 31) << 3 | ((SHOGUN_PEN >> shift) & 31) >> 2 for shift in (0, 5, 10))
+    for frame in frames:
+        found = re.search(r"shogun hit points (\d+) stance (\d) x (-?\d+)", boss.get(frame, ""))
+        if not found:
+            continue
+        seen_stances.add(int(found.group(2)))
+        if not 128 <= int(found.group(3)) <= 384:
+            outside.append((frame, found.group(3)))
+        if int((pics[frame] == np.array(mask)).all(axis=2).sum()) >= 20:
+            drawn += 1
+    if not {0, 1, 2, 3} <= seen_stances:
+        failures.append(f"Shogun's stances seen by frame 9700: {sorted(seen_stances)}, expected idle, walk, charge, slash")
+    if outside:
+        failures.append(f"Shogun left the arena: {outside[:3]}")
+    if drawn < 10:
+        failures.append(f"Shogun is drawn in only {drawn} of {len(frames)} dumps")
 
     # the fight, as committed (tests/console/snow_park*.txt: the menu to Tora's defeat), run twice: the same hashes
     fight_script = os.path.join(source, "tests", "console", "snow_park_play.txt")

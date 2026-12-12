@@ -36,8 +36,8 @@
 #define SPRITE_FEET         64       /* y_reg is the ground line's plus this and the height (the bitmap's top is 256 - y_reg) */
 /* The screen's 320 pixels in the turtles' screen x (a picture's x less 96), less half Tora's width each side: he stays
    whole on it */
-#define ARENA_LEFT          ((96 + 32) << 8)
-#define ARENA_RIGHT         ((96 + 320 - 32) << 8)
+#define ARENA_LEFT          CUSTOM_ARENA_LEFT
+#define ARENA_RIGHT         CUSTOM_ARENA_RIGHT
 #define START_X             (ARENA_RIGHT - (16 << 8))    /* (at the right of the screen) */
 
 #define BODY_HALF_WIDTH     24       /* Tora's body */
@@ -76,7 +76,7 @@ static void tora_boss_reset(void)
 }
 
 /* The nearest live turtle to 'x' (24.8): its object, or 0 */
-static uint32_t closest_live_turtle(fx_t x)
+uint32_t custom_closest_live_turtle(fx_t x)
 {
 	uint32_t found = 0;
 	int32_t best = 0;
@@ -102,9 +102,9 @@ static uint32_t closest_live_turtle(fx_t x)
 /* The turtle whose screen position Tora's is read from: the nearest live one, or turtle 0's however it is (between a
    turtle's death and its coming back none is alive for a frame; its x and screen x still differ by the same, so he
    is drawn and keeps his place meanwhile) */
-static uint32_t reference_turtle(fx_t x)
+uint32_t custom_reference_turtle(fx_t x)
 {
-	const uint32_t live = closest_live_turtle(x);
+	const uint32_t live = custom_closest_live_turtle(x);
 
 	return live != 0 ? live : OBJECT_ADDRESS(0);
 }
@@ -117,7 +117,7 @@ static void tora_boss_update(bool ready)
 
 	if (!present && !ready)
 		return;
-	turtle = closest_live_turtle(present ? (fx_t)tora.pos_x : (fx_t)START_X);
+	turtle = custom_closest_live_turtle(present ? (fx_t)tora.pos_x : (fx_t)START_X);
 	if (turtle == 0 && !present)
 		return;    /* (no turtle alive to come in on) */
 	if (!present)
@@ -140,20 +140,36 @@ static unsigned free_entry(unsigned from)
 	return SPRITE_ENTRIES;
 }
 
-/* One picture of Tora's, centred on the world position 'x' (24.8) at the height 'height' (24.8): the 4 by 4 cells of
-   the pose, written into the first free entry from 'from'; the entry after it, or SPRITE_ENTRIES if none was free */
-static unsigned put_picture(unsigned from, uint32_t turtle, fx_t x, fx_t height, uint8_t pose)
+/* A boss's world position (24.8 x, y) on the screen as a live turtle shows its own: the pixels */
+void custom_screen_position(uint32_t turtle, fx_t x, fx_t y, int *screen_x, int *screen_y)
+{
+	*screen_x = (int)OBJECT(turtle)->screen_x - (int)(OBJECT(turtle)->x >> 8) + (int)(x >> 8);
+	*screen_y = (int)((OBJECT(turtle)->screen_y & 0xFF00u) | (((uint32_t)y >> 8) & 0xFFu));
+}
+
+/* One picture of a boss's, centred on the world position 'x', 'y' (24.8) at the height 'height' (24.8): the 4 by 4 cells
+   of the pose (cells first_cell + pose * 16, palette bank 'bank'), written into the first free entry from 'from'; the
+   entry after it, or SPRITE_ENTRIES if none was free. 'flip': the art faces left and he faces right */
+unsigned custom_put_picture(unsigned from, uint32_t turtle, fx_t x, fx_t y, fx_t height, uint8_t pose,
+	unsigned first_cell, unsigned bank, bool flip)
 {
 	const unsigned entry = free_entry(from);
 	uint8_t *const at = &tmnt_board.sprite_ram[entry * SPRITE_ENTRY_BYTES];
-	const int screen_x = (int)OBJECT(turtle)->screen_x - (int)(OBJECT(turtle)->x >> 8) + (int)(x >> 8);
-	const int screen_y = (int)((OBJECT(turtle)->screen_y & 0xFF00u) | (((uint32_t)tora.pos_y >> 8) & 0xFFu));
+	int screen_x, screen_y;
 
 	if (entry >= SPRITE_ENTRIES)
 		return SPRITE_ENTRIES;
-	sprite_entry_encode(at, at[0] & 0x7Fu, (uint16_t)(TORA_FIRST_CELL + pose * 16u), SPRITE_SIZE_4X4, TORA_SPRITE_BANK,
-		screen_x - SPRITE_CENTRE, screen_y + (int)(height >> 8) + SPRITE_FEET, tora.facing == 1);
+	custom_screen_position(turtle, x, y, &screen_x, &screen_y);
+	sprite_entry_encode(at, at[0] & 0x7Fu, (uint16_t)(first_cell + pose * 16u), SPRITE_SIZE_4X4, bank,
+		screen_x - SPRITE_CENTRE, screen_y + (int)(height >> 8) + SPRITE_FEET, flip);
 	return entry + 1u;
+}
+
+/* Tora's picture */
+static unsigned put_picture(unsigned from, uint32_t turtle, fx_t x, fx_t height, uint8_t pose)
+{
+	return custom_put_picture(from, turtle, x, (fx_t)tora.pos_y, height, pose, TORA_FIRST_CELL, TORA_SPRITE_BANK,
+		tora.facing == 1);
 }
 
 /* The end of draw_sprites: Tora, and his breath while it is live */
@@ -164,17 +180,16 @@ static void tora_boss_draw(void)
 
 	if (!present || !custom_glue_active())
 		return;
-	turtle = reference_turtle((fx_t)tora.pos_x);
+	turtle = custom_reference_turtle((fx_t)tora.pos_x);
 	next = put_picture(0, turtle, (fx_t)tora.pos_x, (fx_t)tora.pos_height, tora_pose(&tora));
 	if (tora.breath_live && next < SPRITE_ENTRIES)
 		put_picture(next, turtle, (fx_t)tora.breath_x, (fx_t)tora.pos_height, TORA_POSE_PUFF);
 }
 
-/* Tora's world position (24.8 x, y) on the screen as a live turtle shows its own: the pixels */
+/* Tora's world position on the screen */
 static void screen_position(uint32_t turtle, fx_t x, int *screen_x, int *screen_y)
 {
-	*screen_x = (int)OBJECT(turtle)->screen_x - (int)(OBJECT(turtle)->x >> 8) + (int)(x >> 8);
-	*screen_y = (int)((OBJECT(turtle)->screen_y & 0xFF00u) | (((uint32_t)tora.pos_y >> 8) & 0xFFu));
+	custom_screen_position(turtle, x, (fx_t)tora.pos_y, screen_x, screen_y);
 }
 
 /* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health. Shared: a
@@ -240,7 +255,7 @@ static void tora_boss_hits(void)
 
 	if (!present || !custom_glue_active())
 		return;
-	reference = reference_turtle((fx_t)tora.pos_x);
+	reference = custom_reference_turtle((fx_t)tora.pos_x);
 	screen_position(reference, (fx_t)tora.pos_x, &screen_x, &screen_y);
 	for (uint32_t slot = 0; slot < TURTLE_SLOTS; slot++)
 	{

@@ -263,13 +263,23 @@ bool custom_glue_active(void);    /* the custom stage is on and its play is runn
 
 /* The custom stage's boss, Tora (custom_boss.c): reset as the area starts, updated each spawn_enemies frame once
    'ready', drawn at the end of draw_sprites */
-extern const custom_boss_ops tora_boss_ops;    /* Tora's (custom_boss.c), stage 101's boss */
+extern const custom_boss_ops tora_boss_ops;      /* Tora's (custom_boss.c), stage 101's boss */
+extern const custom_boss_ops shogun_boss_ops;    /* Shogun's (custom_shogun.c), stage 102's */
 void custom_boss_reset(void);
 void custom_boss_update(bool ready);
 void custom_boss_draw(void);
 void custom_boss_hits(void);     /* the hits both ways, before draw_sprites */
 void custom_boss_describe(char *text, size_t size);    /* ", tora ..." for console_describe, or "" */
 void custom_boss_leave(void);    /* between frames: the game ended once the boss's area has */
+/* What the custom bosses share (custom_boss.c; Tora's and Shogun's, Bolt 03). The arena: the screen's 320 pixels in the
+   turtles' screen x (a picture's x less 96), less half a boss's width each side */
+#define CUSTOM_ARENA_LEFT   ((96 + 32) << 8)
+#define CUSTOM_ARENA_RIGHT  ((96 + 320 - 32) << 8)
+uint32_t custom_closest_live_turtle(int32_t x);    /* the nearest live turtle to x (24.8): its object, or 0 */
+uint32_t custom_reference_turtle(int32_t x);       /* that, or turtle 0 however it is (a boss stays drawn meanwhile) */
+void custom_screen_position(uint32_t turtle, int32_t x, int32_t y, int *screen_x, int *screen_y);
+unsigned custom_put_picture(unsigned from, uint32_t turtle, int32_t x, int32_t y, int32_t height, uint8_t pose,
+	unsigned first_cell, unsigned bank, bool flip);
 /* A turtle hurt as a boss's or a hazard's hit does (check_attacks): its hit routine, the reaction, damage from its health */
 void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right);
 void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */

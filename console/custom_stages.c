@@ -21,6 +21,8 @@
 #include "tora_art.h"
 #include "snow_art.h"
 #include "dojo_art.h"
+#include "shogun_art.h"
+#include "bosses/shogun_sprite.h"
 
 #define TORA_FIRST_CODE      0x3240u    /* pose p: cells TORA_FIRST_CODE + p * 16 */
 #define TORA_POSES           8u
@@ -101,6 +103,7 @@ static const custom_map_def park_map = {
 
 #define DOJO_FIRST_TILE          0x3976u    /* kind k: tiles 0x3976 + k * 16 + ty * 4 + tx (the area_8 sheet's unseen codes) */
 #define DOJO_TILE_PALETTE_FIRST  752u       /* layer B colour 7 (DOJO_BLOCK_ATTR) */
+#define SHOGUN_PALETTE_FIRST     (256u + SHOGUN_SPRITE_BANK * 16u)    /* sprite bank 8: entries 384-399 */
 #define DOJO_PANEL_PEN           7u         /* the pen dojo_panel's lit part has in the packed atlas (dojo_art_palette) */
 #define PANEL_DIM                0x0009u    /* the panels' lit colour, BGR555: dark red off, orange when live */
 #define PANEL_BRIGHT             0x019Fu
@@ -192,8 +195,15 @@ static void dojo_palettes(void)
 static const uint16_t *const dojo_tile_kinds[DOJO_BLOCKS] = { dojo_art_frame_dojo_wall, dojo_art_frame_dojo_floor,
 	dojo_art_frame_dojo_panel };
 
+/* The pose frames, in shogun_pose_id's order (custom/bosses/shogun_sprite.h) */
+static const uint16_t *const shogun_poses[SHOGUN_POSE_COUNT] = {
+	shogun_art_frame_shogun_idle, shogun_art_frame_shogun_walk_a, shogun_art_frame_shogun_walk_b,
+	shogun_art_frame_shogun_charge, shogun_art_frame_shogun_slash, shogun_art_frame_shogun_hurt,
+	shogun_art_frame_shogun_down,
+};
+
 static const custom_art_set dojo_art_set = {
-	0u, 0u, NULL, NULL, NULL, 0u,
+	SHOGUN_FIRST_CELL, SHOGUN_POSE_COUNT, shogun_poses, shogun_art_cells, shogun_art_palette, SHOGUN_PALETTE_FIRST,
 	DOJO_FIRST_TILE, DOJO_BLOCKS, dojo_tile_kinds, dojo_art_cells, dojo_art_palette, DOJO_TILE_PALETTE_FIRST,
 };
 
@@ -230,7 +240,7 @@ static const custom_stage_ops stages[] = {
 		CUSTOM_STAGE_DOJO,
 		dojo_op_reset, dojo_op_wave_step, dojo_op_enemy_defeated, dojo_op_enemies_alive, dojo_op_waves_done,
 		dojo_op_camera_limit, NULL, dojo_host_quiet, dojo_frame, dojo_palettes, dojo_describe,
-		&dojo_art_set, &dojo_map_def, NULL,    /* (the boss: Tasks 3.13-3.14) */
+		&dojo_art_set, &dojo_map_def, &shogun_boss_ops,
 	},
 };
 
