@@ -235,7 +235,7 @@ endif()
 				COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/custom/check_stage.py
 					$<TARGET_FILE:tmnt_console_headless> ${CMAKE_SOURCE_DIR}/build/assets ${CMAKE_SOURCE_DIR}
 					${CMAKE_BINARY_DIR}/custom_stage_play)
-			set_tests_properties(custom_stage_play PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+			set_tests_properties(custom_stage_play PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 		endif()
 	endif()
 endif()

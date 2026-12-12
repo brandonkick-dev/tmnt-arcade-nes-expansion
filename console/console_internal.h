@@ -12,6 +12,7 @@
 #define TMNT_CONSOLE_INTERNAL_H
 
 #include "console.h"
+#include "entities/hitbox.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -275,11 +276,16 @@ void custom_boss_leave(void);    /* between frames: the game ended once the boss
    turtles' screen x (a picture's x less 96), less half a boss's width each side */
 #define CUSTOM_ARENA_LEFT   ((96 + 32) << 8)
 #define CUSTOM_ARENA_RIGHT  ((96 + 320 - 32) << 8)
+#define CUSTOM_DEFEATED_FRAMES 120    /* a boss down this long, the area may end */
 uint32_t custom_closest_live_turtle(int32_t x);    /* the nearest live turtle to x (24.8): its object, or 0 */
 uint32_t custom_reference_turtle(int32_t x);       /* that, or turtle 0 however it is (a boss stays drawn meanwhile) */
 void custom_screen_position(uint32_t turtle, int32_t x, int32_t y, int *screen_x, int *screen_y);
 unsigned custom_put_picture(unsigned from, uint32_t turtle, int32_t x, int32_t y, int32_t height, uint8_t pose,
 	unsigned first_cell, unsigned bank, bool flip);
+bool custom_attack_turtles(hit_attack attack, bool flipped, int screen_x, int screen_y, int height, uint8_t reaction,
+	uint8_t damage);    /* a boss's attack: the first turtle it reaches is hurt */
+void custom_turtles_hit_boss(int screen_x, int screen_y, int height, hit_body body, bool (*take_hit)(uint8_t damage));
+bool custom_leave_step(bool *area_end_seen, unsigned *leave_frames);    /* the game ends once the area has; true when it did */
 /* A turtle hurt as a boss's or a hazard's hit does (check_attacks): its hit routine, the reaction, damage from its health */
 void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right);
 void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */

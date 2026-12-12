@@ -3,6 +3,9 @@
 
     check_stage.py HEADLESS ASSETS SOURCE_DIR WORK_DIR
 
+0c. Shogun: stances, arena, drawn, his charge and slash hurt an idle turtle; he is beaten (one and two players) and the
+   game ends on the menu (Tasks 3.13-3.14).
+
 0b. The Dojo's three waves hold and release the camera, which stops at 960 (WIDE 0 and 3).
 
 0. HIGH-TECH DOJO from the menu (the last item) starts custom stage 102 in area 8; after a quit the level select has its
@@ -133,8 +136,8 @@ def main():
     # lift, from 1024, never runs); the camera never passes 960
     trigger = {1: 160, 2: 480, 3: 800}
     for wide in (0, 3):
-        every = list(range(1500, 12001, 500))
-        waves, _ = run(headless, assets, source, work, f"dojo_waves{wide}", "custom/dojo.actions", 12100, every,
+        every = list(range(1500, 9001, 500))
+        waves, _ = run(headless, assets, source, work, f"dojo_waves{wide}", "custom/dojo.actions", 9010, every,
                        os.path.join(source, "tests", "console", "snow_park_play.txt"), wide=wide)
         for frame in every:
             found = re.search(r"dojo wave (\d) alive (\d+) camera (\d+) clock", waves.get(frame, ""))
@@ -146,20 +149,24 @@ def main():
                 failures.append(f"Dojo in WIDE {wide}, frame {frame}: the camera passed 960: {camera}")
             if alive > 0 and camera != trigger[wave]:
                 failures.append(f"Dojo in WIDE {wide}, frame {frame}: wave {wave} alive but the camera not held at {trigger[wave]}: {camera}")
-        if wide == 0 and not re.search(r"dojo wave 3 alive 0 camera 960 clock", waves.get(12000, "")):
-            failures.append(f"Dojo in WIDE 0: not all waves beaten and the camera at 960 by frame 12000: " + waves.get(12000, "?"))
-        if wide == 3 and not re.search(r"dojo wave [23] ", waves.get(12000, "")):
-            failures.append("Dojo in WIDE 3: fewer than two waves started by frame 12000: " + waves.get(12000, "?"))
+        if wide == 0 and not any(re.search(r"dojo wave 3 alive 0 camera 960 clock", waves.get(frame, "")) for frame in every):
+            failures.append("Dojo in WIDE 0: never seen with all waves beaten and the camera at 960 by frame 9000")
+        if wide == 3 and not any(re.search(r"dojo wave [23] ", waves.get(frame, "")) for frame in every):
+            failures.append("Dojo in WIDE 3: fewer than two waves started by frame 9000")
         if not any(re.search(r"dojo wave 1 alive [1-4] camera 160", waves.get(frame, "")) for frame in every):
             failures.append(f"Dojo in WIDE {wide}: wave 1 never seen holding the camera at 160")
 
-    # Shogun (Task 3.13): once the waves are beaten he comes in, with 56 hit points, and his stances go round idle, walk,
-    # charge, slash (the text's stance 0-3), always inside the arena (turtle screen x 128 to 384) and drawn (his art's pen
-    # 8, the eyes' light yellow, is on the screen). His hits and defeat are Task 3.14's
+    # Shogun against an idle turtle (attacks only until his waves are beaten, about frame 8450, then none): once the waves are
+    # beaten he comes in, with his hit points, his stances go round idle, walk, charge, slash (the text's stance 0-3), always
+    # inside the arena (turtle screen x 128 to 384) and drawn (his art's pen 8, the eyes' light yellow, is on the screen), and
+    # his charge and his slash each hurt the turtle at least once
+    idle_dojo = os.path.join(work, "idle_dojo.script")
+    with open(idle_dojo, "w") as out:
+        out.write("900 press jump1 2\n1300 hold right1\n")
+        out.writelines(f"{frame} press attack1 2\n" for frame in range(1400, 8450, 30))
     seen_stances, drawn, outside = set(), 0, []
-    frames = list(range(8500, 9701, 20))
-    boss, pics = run(headless, assets, source, work, "shogun", "custom/dojo.actions", 9710, frames,
-                     os.path.join(source, "tests", "console", "snow_park_play.txt"))
+    frames = list(range(8500, 10501, 40))
+    boss, pics = run(headless, assets, source, work, "shogun", "custom/dojo.actions", 10510, frames, idle_dojo)
     mask = tuple(((SHOGUN_PEN >> shift) & 31) << 3 | ((SHOGUN_PEN >> shift) & 31) >> 2 for shift in (0, 5, 10))
     for frame in frames:
         found = re.search(r"shogun hit points (\d+) stance (\d) x (-?\d+)", boss.get(frame, ""))
@@ -171,11 +178,43 @@ def main():
         if int((pics[frame] == np.array(mask)).all(axis=2).sum()) >= 20:
             drawn += 1
     if not {0, 1, 2, 3} <= seen_stances:
-        failures.append(f"Shogun's stances seen by frame 9700: {sorted(seen_stances)}, expected idle, walk, charge, slash")
+        failures.append(f"Shogun's stances seen by frame 10500: {sorted(seen_stances)}, expected idle, walk, charge, slash")
     if outside:
         failures.append(f"Shogun left the arena: {outside[:3]}")
     if drawn < 10:
         failures.append(f"Shogun is drawn in only {drawn} of {len(frames)} dumps")
+    found = re.search(r"shogun hit points (\d+) stance \d x -?\d+, hurt by charge (\d+) slash (\d+)", boss.get(10500, ""))
+    if not found or int(found.group(1)) > 56 or int(found.group(2)) < 1 or int(found.group(3)) < 1:
+        failures.append("Shogun against an idle turtle by frame 10500: a charge and a slash that hurt: "
+                        + boss.get(10500, "?"))
+
+    # Shogun beaten (Task 3.14): the Snow Park's script (a turtle that walks right and attacks) clears the waves and takes his
+    # hit points down, he is defeated, the area ends and the game ends on the menu with the stage off
+    beaten, _ = run(headless, assets, source, work, "shogun_fight", "custom/dojo.actions", 9510, [8700] + list(range(9300, 9501, 20)),
+                    os.path.join(source, "tests", "console", "snow_park_play.txt"))
+    found = re.search(r"shogun hit points (\d+)", beaten.get(8700, ""))
+    if not found or int(found.group(1)) >= 56:
+        failures.append("the turtle's attacks did not hurt Shogun by frame 8700: " + beaten.get(8700, "?"))
+    if not any("page menu" in beaten.get(frame, "") and "custom stage" not in beaten.get(frame, "") for frame in range(9300, 9501, 20)):
+        failures.append("Shogun's defeat did not end the game on the menu with the stage off between frames 9300 and 9500")
+
+    # two players (the second joins in the turtle choice): both walk right and attack, Shogun comes in, is beaten by about
+    # frame 10700 and the game ends on the menu
+    pair_dojo = os.path.join(work, "pair_dojo.script")
+    with open(pair_dojo, "w") as out:
+        out.write("650 press attack2 2\n700 press attack2 2\n750 press attack2 2\n900 press jump1 2\n")
+        out.write("1300 hold right1\n1300 hold right2\n")
+        for frame in range(1400, 11000, 30):
+            out.write(f"{frame} press attack1 2\n{frame + 15} press attack2 2\n")
+    last = list(range(10750, 11001, 10))
+    duo, _ = run(headless, assets, source, work, "pair_dojo", "custom/dojo.actions", 11010, [10000, 10700] + last, pair_dojo)
+    found = re.search(r"shogun hit points (\d+)", duo.get(10000, ""))
+    if "slots 0 1" not in duo.get(10000, "").replace("slots 1 0", "slots 0 1") or not found or int(found.group(1)) >= 56:
+        failures.append("two players: not both in the Dojo, or Shogun not hurt, at frame 10000: " + duo.get(10000, "?"))
+    if "stance 5" not in duo.get(10700, ""):
+        failures.append("two players: Shogun not defeated by frame 10700: " + duo.get(10700, "?"))
+    if not any("page menu" in duo.get(frame, "") and "custom stage" not in duo.get(frame, "") for frame in last):
+        failures.append("two players: the game did not end on the menu with the stage off after Shogun")
 
     # the fight, as committed (tests/console/snow_park*.txt: the menu to Tora's defeat), run twice: the same hashes
     fight_script = os.path.join(source, "tests", "console", "snow_park_play.txt")
