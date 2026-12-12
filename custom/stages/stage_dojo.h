@@ -13,6 +13,10 @@
 #define DOJO_WAVE_2    1
 #define DOJO_WAVE_3    2
 #define DOJO_HAZARD_PERIOD 120
+#define DOJO_HAZARD_TURTLES 4        /* the turtles' slots */
+#define DOJO_HAZARD_COOLDOWN 30      /* frames between one turtle's hurts */
+#define DOJO_HAZARD_DAMAGE 1
+#define DOJO_HAZARD_REACTION 2       /* a stagger */
 
 typedef enum { DOJO_HAZARD_OFF, DOJO_HAZARD_WARN, DOJO_HAZARD_LIVE } dojo_hazard_phase;
 
@@ -21,6 +25,7 @@ typedef struct {
     uint8_t next_wave;
     uint8_t enemies_alive;
     uint16_t clock;
+    uint8_t cooldown[DOJO_HAZARD_TURTLES];   /* frames left before a turtle can be hurt again */
 } dojo_state;
 
 void dojo_reset(dojo_state *s);                 /* all zero */
@@ -31,4 +36,8 @@ void dojo_hazard_tick(dojo_state *s);           /* clock = (clock + 1) % 120 */
 dojo_hazard_phase dojo_hazard_phase_now(const dojo_state *s);   /* clock 0-39 OFF, 40-79 WARN, 80-119 LIVE */
 bool dojo_hazard_at(fx_t stage_x);              /* [FX(352), FX(448)) or [FX(704), FX(800)) */
 
+/* One frame of one turtle's (slot) exposure to the panels, called each frame after dojo_hazard_tick: true when it is hurt now
+   (the phase live, it standing in a strip, 'can_be_hurt' (alive, hittable, on the ground) and its cooldown over; the cooldown
+   then starts). The glue applies DOJO_HAZARD_DAMAGE and DOJO_HAZARD_REACTION */
+bool dojo_hazard_step(dojo_state *s, unsigned slot, fx_t stage_x, bool can_be_hurt);
 #endif /* TMNT_STAGE_DOJO_H */

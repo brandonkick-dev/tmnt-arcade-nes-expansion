@@ -12,6 +12,9 @@ void dojo_reset(dojo_state *s) {
     s->next_wave = 0;
     s->enemies_alive = 0;
     s->clock = 0;
+    for (unsigned i = 0; i < DOJO_HAZARD_TURTLES; i++) {
+        s->cooldown[i] = 0;
+    }
 }
 
 int dojo_step(dojo_state *s, fx_t wanted_dx) {
@@ -32,15 +35,14 @@ int dojo_step(dojo_state *s, fx_t wanted_dx) {
     s->camera_x = fx_clamp(s->camera_x, def->camera_min_x, def->camera_max_x);
 
     /* Check if a wave triggers */
-    while (s->next_wave < DOJO_WAVES) {
-        if (s->camera_x >= dojo_waves[s->next_wave].trigger_x) {
-            s->camera_x = dojo_waves[s->next_wave].trigger_x;
-            s->enemies_alive = dojo_waves[s->next_wave].count;
-            int idx = s->next_wave;
-            s->next_wave++;
-            return idx;
-        }
-        break;
+    /* (one wave at most a call: the triggers are further apart than a step) */
+    if (s->next_wave < DOJO_WAVES && s->camera_x >= dojo_waves[s->next_wave].trigger_x) {
+        const int idx = s->next_wave;
+
+        s->camera_x = dojo_waves[idx].trigger_x;
+        s->enemies_alive = dojo_waves[idx].count;
+        s->next_wave++;
+        return idx;
     }
 
     return DOJO_NO_WAVE;
@@ -84,8 +86,25 @@ dojo_hazard_phase dojo_hazard_phase_now(const dojo_state *s) {
 }
 
 /* Hazard zones: [FX(352), FX(448)) and [FX(704), FX(800)) */
-/* 96 px wide strips, columns 11-13 and 22-24 of 32 px tiles */
+/* 96 px wide strips: the map's columns 12-14 and 23-25 (the layer starts 32 px in; dojo_map.c) */
 bool dojo_hazard_at(fx_t stage_x) {
     return (stage_x >= FX(352) && stage_x < FX(448)) ||
            (stage_x >= FX(704) && stage_x < FX(800));
+}
+
+bool dojo_hazard_step(dojo_state *s, unsigned slot, fx_t stage_x, bool can_be_hurt) {
+    if (slot >= DOJO_HAZARD_TURTLES) {
+        return false;
+    }
+    if (s->cooldown[slot] > 0) {
+        s->cooldown[slot]--;
+    }
+    if (dojo_hazard_phase_now(s) != DOJO_HAZARD_LIVE || s->cooldown[slot] > 0) {
+        return false;
+    }
+    if (!can_be_hurt || !dojo_hazard_at(stage_x)) {
+        return false;
+    }
+    s->cooldown[slot] = DOJO_HAZARD_COOLDOWN;
+    return true;
 }

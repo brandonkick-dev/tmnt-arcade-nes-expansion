@@ -404,8 +404,9 @@ void custom_boss_describe(char *text, size_t size)
 	const custom_stage_ops *ops = custom_stage_ops_current();
 	size_t length;
 
-	if (size > 0)
-		text[0] = '\0';
+	if (size == 0)
+		return;
+	text[0] = '\0';
 	if (ops == NULL)
 		return;
 	if (ops->boss != NULL)

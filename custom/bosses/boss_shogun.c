@@ -59,8 +59,6 @@ void shogun_update(boss_shogun *s, fx_t target_x) {
             s->pos_x = fx_clamp(s->pos_x, s->arena_min_x, s->arena_max_x);
         }
 
-        /* Attack live after windup */
-
         if (s->timer >= SHOGUN_CHARGE_FRAMES) {
             s->attacks_done++;
             shogun_set_mode(s, SHOGUN_IDLE);
@@ -98,8 +96,6 @@ bool shogun_take_hit(boss_shogun *s, uint8_t damage) {
 
     /* Subtract damage, no underflow */
     s->hit_points = boss_hit_points_after(s->hit_points, damage);
-
-    /* Reset to ground and stop breath/projectile effects if any */
 
     /* Determine result: hurt or defeated */
     if (s->hit_points == 0) {

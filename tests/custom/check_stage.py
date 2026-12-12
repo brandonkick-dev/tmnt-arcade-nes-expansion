@@ -205,20 +205,21 @@ def main():
         failures.append("the Dojo fight: Shogun's defeat did not end the game on the menu with the stage off: " + one.get(9750, "?"))
 
     # two players (the second joins in the turtle choice): both walk right and attack, Shogun comes in, is beaten by about
-    # frame 10700 and the game ends on the menu
+    # frame 10450 and the game ends on the menu (the menu about 10500)
     pair_dojo = os.path.join(work, "pair_dojo.script")
     with open(pair_dojo, "w") as out:
         out.write("650 press attack2 2\n700 press attack2 2\n750 press attack2 2\n900 press jump1 2\n")
         out.write("1300 hold right1\n1300 hold right2\n")
-        for frame in range(1400, 11000, 30):
+        for frame in range(1400, 10440, 30):
             out.write(f"{frame} press attack1 2\n{frame + 15} press attack2 2\n")
-    last = list(range(10750, 11001, 10))
-    duo, _ = run(headless, assets, source, work, "pair_dojo", "custom/dojo.actions", 11010, [10000, 10700] + last, pair_dojo)
+    last = list(range(10480, 10581, 10))
+    defeat = list(range(10100, 10451, 50))
+    duo, _ = run(headless, assets, source, work, "pair_dojo", "custom/dojo.actions", 10590, [10000] + defeat + last, pair_dojo)
     found = re.search(r"shogun hit points (\d+)", duo.get(10000, ""))
     if "slots 0 1" not in duo.get(10000, "").replace("slots 1 0", "slots 0 1") or not found or int(found.group(1)) >= 56:
         failures.append("two players: not both in the Dojo, or Shogun not hurt, at frame 10000: " + duo.get(10000, "?"))
-    if "stance 5" not in duo.get(10700, ""):
-        failures.append("two players: Shogun not defeated by frame 10700: " + duo.get(10700, "?"))
+    if not any("stance 5" in duo.get(frame, "") or "page menu" in duo.get(frame, "") for frame in defeat + last):
+        failures.append("two players: Shogun not defeated between frames 10100 and 10580")
     if not any("page menu" in duo.get(frame, "") and "custom stage" not in duo.get(frame, "") for frame in last):
         failures.append("two players: the game did not end on the menu with the stage off after Shogun")
 

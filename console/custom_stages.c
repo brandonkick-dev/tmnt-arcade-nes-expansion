@@ -107,23 +107,17 @@ static const custom_map_def park_map = {
 #define DOJO_PANEL_PEN           7u         /* the pen dojo_panel's lit part has in the packed atlas (dojo_art_palette) */
 #define PANEL_DIM                0x0009u    /* the panels' lit colour, BGR555: dark red off, orange when live */
 #define PANEL_BRIGHT             0x019Fu
-#define HAZARD_TURTLES           4u
-#define HAZARD_DAMAGE            1u
-#define HAZARD_REACTION          2u         /* a stagger */
-#define HAZARD_COOLDOWN          30u
 #define TURTLE_HITTABLE          2u
 #define TURTLE_HIT_ROUTINE       4u
+#define TURTLE_FACING_LEFT       0x40u
 
 static dojo_state dojo;
-static uint8_t hazard_cooldown[HAZARD_TURTLES];
 static unsigned hazard_hits;    /* the panels' hits that landed, for the test (dojo_describe) */
 
 static void dojo_op_reset(void)
 {
 	dojo_reset(&dojo);
 	hazard_hits = 0;
-	for (unsigned slot = 0; slot < HAZARD_TURTLES; slot++)
-		hazard_cooldown[slot] = 0;
 }
 
 static unsigned dojo_op_wave_step(int32_t camera)
@@ -157,27 +151,23 @@ static void dojo_host_quiet(void)
 	layers_step = 0u;
 }
 
-/* The hazard: the panels' clock runs each frame of the play; while they are live a turtle on the ground in a strip is hurt
-   (1 damage, a stagger), each at most every HAZARD_COOLDOWN frames */
+/* The hazard (custom/stages/stage_dojo.c holds its rules): the panels' clock runs each frame of the play; while they are live a
+   turtle on the ground in a strip is hurt, each at most every DOJO_HAZARD_COOLDOWN frames, and thrown the way it faces: forward, out of the strip, never back into it */
 
 static void dojo_frame(int32_t camera)
 {
 	dojo_hazard_tick(&dojo);
-	for (unsigned slot = 0; slot < HAZARD_TURTLES; slot++)
+	for (unsigned slot = 0; slot < DOJO_HAZARD_TURTLES; slot++)
 	{
 		const uint32_t turtle = OBJECT_ADDRESS(slot);
 		/* (a turtle's screen x less 96 is its pixel on the 320 wide screen; the camera's pixels added give the stage's x) */
 		const int32_t stage_x = camera + (((int32_t)OBJECT(turtle)->screen_x - 96) << 8);
+		const bool can_be_hurt = (OBJECT(turtle)->flags & (1u | TURTLE_HITTABLE)) == (1u | TURTLE_HITTABLE)
+			&& OBJECT(turtle)->height_whole == OBJECT(turtle)->floor_height;
 
-		if (hazard_cooldown[slot] > 0u)
-			hazard_cooldown[slot]--;
-		if (dojo_hazard_phase_now(&dojo) != DOJO_HAZARD_LIVE || hazard_cooldown[slot] > 0u)
+		if (!dojo_hazard_step(&dojo, slot, (fx_t)stage_x, can_be_hurt))
 			continue;
-		if ((OBJECT(turtle)->flags & (1u | TURTLE_HITTABLE)) != (1u | TURTLE_HITTABLE)
-			|| OBJECT(turtle)->height_whole != OBJECT(turtle)->floor_height || !dojo_hazard_at(stage_x))
-			continue;
-		custom_hurt_turtle(turtle, HAZARD_REACTION, HAZARD_DAMAGE, true);
-		hazard_cooldown[slot] = HAZARD_COOLDOWN;
+		custom_hurt_turtle(turtle, DOJO_HAZARD_REACTION, DOJO_HAZARD_DAMAGE, (OBJECT(turtle)->flags & TURTLE_FACING_LEFT) == 0u);
 		if (OBJECT(turtle)->routine == TURTLE_HIT_ROUTINE)    /* (counted once the turtle is in its hit routine) */
 			hazard_hits++;
 	}
