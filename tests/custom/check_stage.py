@@ -188,15 +188,21 @@ def main():
         failures.append("Shogun against an idle turtle by frame 10500: a charge and a slash that hurt: "
                         + boss.get(10500, "?"))
 
-    # Shogun beaten (Task 3.14): the Snow Park's script (a turtle that walks right and attacks) clears the waves and takes his
-    # hit points down, he is defeated, the area ends and the game ends on the menu with the stage off
-    beaten, _ = run(headless, assets, source, work, "shogun_fight", "custom/dojo.actions", 9510, [8700] + list(range(9300, 9501, 20)),
-                    os.path.join(source, "tests", "console", "snow_park_play.txt"))
-    found = re.search(r"shogun hit points (\d+)", beaten.get(8700, ""))
-    if not found or int(found.group(1)) >= 56:
-        failures.append("the turtle's attacks did not hurt Shogun by frame 8700: " + beaten.get(8700, "?"))
-    if not any("page menu" in beaten.get(frame, "") and "custom stage" not in beaten.get(frame, "") for frame in range(9300, 9501, 20)):
-        failures.append("Shogun's defeat did not end the game on the menu with the stage off between frames 9300 and 9500")
+    # the Dojo as committed (tests/console/dojo.txt and dojo_play.txt: the menu to Shogun's defeat), run twice: the same
+    # hashes; the turtle's attacks take his hit points down (frame 9000), the game ends on the menu with the stage off
+    dojo_script = os.path.join(source, "tests", "console", "dojo_play.txt")
+    one, _ = run(headless, assets, source, work, "dojo_fight", "console/dojo.txt", 9800, [9000, 9750], dojo_script, True)
+    run(headless, assets, source, work, "dojo_fight2", "console/dojo.txt", 9800, [9000], dojo_script, True)
+    for kind in ("state", "video"):
+        with open(os.path.join(work, "dojo_fight", kind + ".hashes"), "rb") as first, \
+                open(os.path.join(work, "dojo_fight2", kind + ".hashes"), "rb") as second:
+            if first.read() != second.read():
+                failures.append(f"the Dojo fight: two runs of the same script have different {kind} hashes")
+    found = re.search(r"shogun hit points (\d+)", one.get(9000, ""))
+    if "custom stage 102" not in one.get(9000, "") or not found or int(found.group(1)) >= 56:
+        failures.append("the Dojo fight: Shogun not in, or not hurt, at frame 9000: " + one.get(9000, "?"))
+    if "page menu" not in one.get(9750, "") or "custom stage" in one.get(9750, ""):
+        failures.append("the Dojo fight: Shogun's defeat did not end the game on the menu with the stage off: " + one.get(9750, "?"))
 
     # two players (the second joins in the turtle choice): both walk right and attack, Shogun comes in, is beaten by about
     # frame 10700 and the game ends on the menu
