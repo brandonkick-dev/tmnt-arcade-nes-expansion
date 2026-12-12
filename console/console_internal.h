@@ -240,6 +240,8 @@ typedef struct
 	int32_t (*camera_limit)(void);           /* furthest the camera may scroll, from the origin */
 	int32_t (*slide)(int32_t *speed, int32_t walked_dx);    /* NULL: no ice */
 	void (*host_quiet)(void);                /* the host's own events switched off, each frame of the play */
+	void (*frame)(int32_t camera);           /* each frame of the play: the stage's own events (NULL: none) */
+	void (*palettes)(void);                  /* after the art's palettes, at the end of draw_sprites (NULL: none) */
 	void (*describe)(char *text, size_t size);    /* NULL, or ', ...' for console_describe (the test's view) */
 	const custom_art_set *art;
 	const custom_map_def *map;
@@ -268,6 +270,8 @@ void custom_boss_draw(void);
 void custom_boss_hits(void);     /* the hits both ways, before draw_sprites */
 void custom_boss_describe(char *text, size_t size);    /* ", tora ..." for console_describe, or "" */
 void custom_boss_leave(void);    /* between frames: the game ended once the boss's area has */
+/* A turtle hurt as a boss's or a hazard's hit does (check_attacks): its hit routine, the reaction, damage from its health */
+void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right);
 void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */
 
 /* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers

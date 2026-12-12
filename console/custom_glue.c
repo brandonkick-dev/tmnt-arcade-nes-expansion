@@ -128,6 +128,8 @@ void custom_glue_spawn(void)
 	if (scene != SCENE_PLAY)
 		return;
 	count_defeated(ops);
+	if (ops->frame != NULL)
+		ops->frame((int32_t)(LAYER(LAYER_B)->x - origin));
 	while (pending_spawns > 0 && put_in_enemy())
 		pending_spawns--;
 	wave = ops->wave_step((int32_t)(LAYER(LAYER_B)->x - origin));

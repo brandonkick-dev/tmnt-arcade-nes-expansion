@@ -177,13 +177,10 @@ static void screen_position(uint32_t turtle, fx_t x, int *screen_x, int *screen_
 	*screen_y = (int)((OBJECT(turtle)->screen_y & 0xFF00u) | (((uint32_t)tora.pos_y >> 8) & 0xFFu));
 }
 
-/* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health */
-static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
+/* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health. Shared: a
+   boss's attack and a stage's hazard both hurt a turtle this way */
+void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
 {
-	if (reaction == LEAP_REACTION)
-		leap_hurts++;
-	else
-		breath_hurts++;
 	OBJECT(turtle)->flags &= (uint8_t)~TURTLE_HITTABLE;
 	OBJECT(turtle)->hit_routine = (uint16_t)(((uint32_t)OBJECT(turtle)->routine << 8u) | OBJECT(turtle)->state);
 	OBJECT(turtle)->routine = HIT_ROUTINE;
@@ -191,6 +188,16 @@ static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool 
 	OBJECT(turtle)->turtle.hit_by = OBJECT_ADDRESS(ATTACKER_OBJECT);
 	OBJECT(turtle)->hit = (uint8_t)(reaction | (thrown_right ? KNOCK_RIGHT : 0u));
 	OBJECT(turtle)->health = OBJECT(turtle)->health > damage ? (uint8_t)(OBJECT(turtle)->health - damage) : 0u;
+}
+
+/* One of Tora's hits on a turtle: counted for the test, then the turtle hurt */
+static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
+{
+	if (reaction == LEAP_REACTION)
+		leap_hurts++;
+	else
+		breath_hurts++;
+	custom_hurt_turtle(turtle, reaction, damage, thrown_right);
 }
 
 /* One of Tora's attacks against the turtles: the first it reaches is hurt (as check_attacks does: one a frame) */

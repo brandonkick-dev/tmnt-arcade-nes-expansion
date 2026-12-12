@@ -36,6 +36,9 @@ import numpy as np
 
 SKIP = 77
 SNOW_PEN = (82, 90, 115)    # snow_art_palette[1], RGB555 14698
+DOJO_PEN = 7365             # dojo_art_palette[1], the wall's light grey (BGR555: red in the low bits)
+PANEL_BRIGHT_RGB = (255, 99, 0)    # console/custom_stages.c PANEL_BRIGHT 0x019F
+PANEL_DIM_RGB = (74, 0, 0)         # PANEL_DIM 0x0009
 
 
 def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False, wide=None):
@@ -84,6 +87,35 @@ def main():
     if np.abs(shown[3300][wall] - normal[3300][wall]).max() != 0:
         failures.append("area 2 after the stage is not the street's picture: the stage's art or map was left behind")
 
+    # the Dojo's own map and palette (the wall's light grey, packed pen 1, covers much of the screen), its panels flashing
+    # (the lit colour bright at some frames of the 120 frame cycle and dim at others: dumps every 8 frames while the camera
+    # is held at 160, the strip on screen) and the turtle hurt by a live panel; the host's own picture after the stage
+    wall_pen = tuple(int(((DOJO_PEN >> shift) & 31) << 3 | ((DOJO_PEN >> shift) & 31) >> 2) for shift in (0, 5, 10))
+    dumps = list(range(2200, 2330, 8))
+    panels, seen = run(headless, assets, source, work, "dojo_panels", "custom/dojo.actions", 2340, [1500] + dumps,
+                       os.path.join(source, "tests", "console", "snow_park_play.txt"))
+    own = int((seen[1500] == np.array(wall_pen)).all(axis=2).sum())
+    if own < 3000:
+        failures.append(f"the Dojo's map is not drawn in its own palette ({own} pixels of {wall_pen})")
+    lit = {"bright": 0, "dim": 0}
+    for frame in dumps:
+        for name, pen in (("bright", PANEL_BRIGHT_RGB), ("dim", PANEL_DIM_RGB)):
+            if int((seen[frame] == np.array(pen)).all(axis=2).sum()) >= 100:
+                lit[name] += 1
+    if lit["bright"] < 3 or lit["dim"] < 3:
+        failures.append(f"the Dojo's panels do not flash: bright in {lit['bright']} of {len(dumps)} dumps, dim in {lit['dim']}")
+    hurt = re.search(r"hazard hits (\d+)", panels.get(dumps[-1], ""))
+    if not hurt or int(hurt.group(1)) < 1:
+        failures.append("no turtle was hurt by a live panel: " + panels.get(dumps[-1], "?"))
+    upper = (slice(40, 88), slice(0, 300))
+    host_after, host_shown = run(headless, assets, source, work, "host_after", "custom/dojo_after_host.actions", 3350, [3300])
+    host_fresh, host_normal = run(headless, assets, source, work, "host_fresh", "custom/fresh_host.actions", 3350, [3300])
+    for name, text in (("after the Dojo", host_after.get(3300, "")), ("fresh", host_fresh.get(3300, ""))):
+        if "area 8" not in text or "custom stage" in text:
+            failures.append(f"{name}: not area 8, or the custom stage is still on: {text}")
+    if np.abs(host_shown[3300][upper] - host_normal[3300][upper]).max() != 0:    # (the wall above the enemies, who differ with the difficulty)
+        failures.append("area 8 after the Dojo is not the stock picture: its art or map was left behind")
+
     # HIGH-TECH DOJO from the menu (the last line): custom stage 102 on the Technodrome's area 8; after a quit, the level
     # select's area is given back (two RIGHTs from the first area: area 2, the street, as fresh) and no stage is on
     dojo, _ = run(headless, assets, source, work, "dojo", "custom/dojo.actions", 1100, [1000])
@@ -98,13 +130,27 @@ def main():
     # the Dojo's waves and scroll lock, a turtle that walks right and attacks (the Snow Park's script), in WIDE 0 and 3:
     # wave 1 (4 Foot soldiers) holds the camera at 160, wave 3 at 800, and after it the camera stops at 960 (the Technodrome's
     # lift, from 1024, never runs); the camera never passes 960
+    trigger = {1: 160, 2: 480, 3: 800}
     for wide in (0, 3):
-        waves, _ = run(headless, assets, source, work, f"dojo_waves{wide}", "custom/dojo.actions", 9000,
-                       [2500, 6000, 9000], os.path.join(source, "tests", "console", "snow_park_play.txt"), wide=wide)
-        for frame, want in ((2500, r"dojo wave 1 alive [1-4] camera 160$"), (6000, r"dojo wave 3 alive [1-6] camera 800$"),
-                            (9000, r"dojo wave 3 alive 0 camera 960$")):
-            if not re.search(want, waves.get(frame, "").strip()):
-                failures.append(f"Dojo waves in WIDE {wide}, frame {frame}: expected /{want}/: " + waves.get(frame, "?"))
+        every = list(range(1500, 12001, 500))
+        waves, _ = run(headless, assets, source, work, f"dojo_waves{wide}", "custom/dojo.actions", 12100, every,
+                       os.path.join(source, "tests", "console", "snow_park_play.txt"), wide=wide)
+        for frame in every:
+            found = re.search(r"dojo wave (\d) alive (\d+) camera (\d+) clock", waves.get(frame, ""))
+            if not found:
+                failures.append(f"Dojo waves in WIDE {wide}, frame {frame}: no dojo text: " + waves.get(frame, "?"))
+                continue
+            wave, alive, camera = (int(n) for n in found.groups())
+            if camera > 960:
+                failures.append(f"Dojo in WIDE {wide}, frame {frame}: the camera passed 960: {camera}")
+            if alive > 0 and camera != trigger[wave]:
+                failures.append(f"Dojo in WIDE {wide}, frame {frame}: wave {wave} alive but the camera not held at {trigger[wave]}: {camera}")
+        if wide == 0 and not re.search(r"dojo wave 3 alive 0 camera 960 clock", waves.get(12000, "")):
+            failures.append(f"Dojo in WIDE 0: not all waves beaten and the camera at 960 by frame 12000: " + waves.get(12000, "?"))
+        if wide == 3 and not re.search(r"dojo wave [23] ", waves.get(12000, "")):
+            failures.append("Dojo in WIDE 3: fewer than two waves started by frame 12000: " + waves.get(12000, "?"))
+        if not any(re.search(r"dojo wave 1 alive [1-4] camera 160", waves.get(frame, "")) for frame in every):
+            failures.append(f"Dojo in WIDE {wide}: wave 1 never seen holding the camera at 160")
 
     # the fight, as committed (tests/console/snow_park*.txt: the menu to Tora's defeat), run twice: the same hashes
     fight_script = os.path.join(source, "tests", "console", "snow_park_play.txt")

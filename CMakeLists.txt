@@ -176,7 +176,7 @@ endif()
 	foreach(pose idle walk_a walk_b leap breath hurt down puff)
 		list(APPEND TMNT_TORA_ART ${TMNT_ART_DIR}/art/tora_${pose}.png)
 	endforeach()
-	add_custom_command(OUTPUT ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h
+	add_custom_command(OUTPUT ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h ${TMNT_ART_DIR}/dojo_art.h
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${TMNT_ART_DIR}/art
 		COMMAND ${Python3_EXECUTABLE} tools/make_placeholder_art.py --out ${TMNT_ART_DIR}/art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/tora_art.json ${TMNT_TORA_ART}
@@ -186,11 +186,15 @@ endif()
 			${TMNT_ART_DIR}/art/snow_sky.png ${TMNT_ART_DIR}/art/snow_ground.png
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/snow_art.json -o ${TMNT_ART_DIR}/snow_art.h
 			--name snow_art
+		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/dojo_art.json
+			${TMNT_ART_DIR}/art/dojo_wall.png ${TMNT_ART_DIR}/art/dojo_floor.png ${TMNT_ART_DIR}/art/dojo_panel.png
+		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/dojo_art.json -o ${TMNT_ART_DIR}/dojo_art.h
+			--name dojo_art
 		DEPENDS tools/make_placeholder_art.py tools/sprite_packer.py tools/atlas_to_c.py
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		COMMENT "Generating the custom stage's placeholder art"
 		VERBATIM)
-	add_custom_target(tmnt_custom_art DEPENDS ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h)
+	add_custom_target(tmnt_custom_art DEPENDS ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h ${TMNT_ART_DIR}/dojo_art.h)
 	add_dependencies(tmnt_console_game tmnt_custom_art)
 	target_include_directories(tmnt_console_game PRIVATE ${TMNT_ART_DIR})
 	# The LAN game (guideline 20): arcade-lan, a repository of its own (lan/, or ARCADE_LAN_DIR where it is): without

@@ -23,13 +23,13 @@ void dojo_map_build_map(uint8_t map[DOJO_MAP_ROWS * DOJO_MAP_WIDTH])
             uint8_t *cellp = &map[r * DOJO_MAP_WIDTH + c * 2];
 
             /* Entry: offset of a block from the blocks array (blocks are DOJO_BLOCK_BYTES apart).
-             * Rows 0-15 wall; rows 16-31 floor, except the panel block in the hazard strips
-             * (stage x 352-447 and 704-799: columns 11-13 and 22-24 of 32 px). */
+             * Wall above and below the floor rows; the floor rows, except the panel block in the hazard strips
+             * (stage x 352-447 and 704-799: columns 12-14 and 23-25 of 32 px: the layer starts 32 px in, 0x2000). */
             uint16_t address;
 
-            if (r < 16) {
+            if (r < DOJO_FLOOR_FIRST || r > DOJO_FLOOR_LAST) {
                 address = 0 * DOJO_BLOCK_BYTES;
-            } else if ((c >= 11 && c <= 13) || (c >= 22 && c <= 24)) {
+            } else if ((c >= 12 && c <= 14) || (c >= 23 && c <= 25)) {
                 address = 2 * DOJO_BLOCK_BYTES;
             } else {
                 address = 1 * DOJO_BLOCK_BYTES;

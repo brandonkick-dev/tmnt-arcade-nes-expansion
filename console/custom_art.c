@@ -22,9 +22,9 @@
 #define CELL_BYTES          128u
 #define TILE_BYTES          32u
 #define PALETTE_COLOURS     16u
-/* One save buffer pair, for the largest set (only one stage is on): Tora's 8 poses of 16 cells and 2 kinds of 16 tiles */
+/* One save buffer pair, for the largest set (only one stage is on): 8 poses of 16 cells and 3 kinds of 16 tiles */
 #define SAVED_CELLS         (8u * 16u)
-#define SAVED_TILES         (2u * 16u)
+#define SAVED_TILES         (3u * 16u)    /* (Tora's 2 kinds; the Dojo's 3) */
 
 static uint8_t saved_cells[SAVED_CELLS * CELL_BYTES];
 static uint8_t saved_tiles[SAVED_TILES * TILE_BYTES];
@@ -86,10 +86,23 @@ static void put_palette(unsigned first, const uint16_t *colours)
 	}
 }
 
+/* One colour of the board's palette (the packer's BGR555, as put_palette writes it) */
+void custom_art_set_colour(unsigned entry, uint16_t colour)
+{
+	tmnt_board.palette[entry * 2u] = (uint8_t)(colour >> 8);
+	tmnt_board.palette[entry * 2u + 1u] = (uint8_t)colour;
+}
+
 void custom_art_palettes(void)
 {
+	const custom_stage_ops *ops = custom_stage_on();
+
 	if (loaded == NULL || custom_stage_current() == NULL)
 		return;
-	put_palette(loaded->sprite_palette_first, loaded->sprite_palette);
-	put_palette(loaded->tile_palette_first, loaded->tile_palette);
+	if (loaded->sprite_palette != NULL)
+		put_palette(loaded->sprite_palette_first, loaded->sprite_palette);
+	if (loaded->tile_palette != NULL)
+		put_palette(loaded->tile_palette_first, loaded->tile_palette);
+	if (ops != NULL && ops->palettes != NULL)
+		ops->palettes();    /* (a stage's own colours over them: the Dojo's panels) */
 }

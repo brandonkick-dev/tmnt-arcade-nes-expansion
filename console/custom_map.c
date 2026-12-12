@@ -23,7 +23,7 @@
 #define COLUMN_SHIFT        13           /* a 24.8 x's map column: 32 pixels */
 #define FLOOR_CELLS         16
 
-#define MAP_ROWS_MAX        32u          /* the largest map def's rows, blocks and map bytes (checked at install) */
+#define MAP_ROWS_MAX        56u          /* the largest map def's rows, blocks and map bytes (checked at install) */
 #define BLOCKS_MAX          (32u * 33u)
 #define MAP_MAX             (32u * 96u * 2u)
 
