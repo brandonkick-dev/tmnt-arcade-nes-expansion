@@ -3,8 +3,8 @@
 /* Waves: (trigger camera x, enemies) */
 static const struct { fx_t trigger_x; uint8_t count; } waves[] = {
     { FX(256),  3 },
-    { FX(896),  4 },
-    { FX(1536), 5 },
+    { FX(576),  4 },
+    { FX(896),  5 },
 };
 
 void snow_park_reset(snow_park_state *s) {
@@ -85,5 +85,5 @@ fx_t snow_park_camera_limit(const snow_park_state *s) {
         return def->camera_max_x;
     }
     /* Fallback if registry is unavailable (e.g. unit tests without the registry). */
-    return FX(2048);
+    return FX(1056);
 }

@@ -3,8 +3,8 @@
    Camera limit rules from BOLT_PLAN:
    - After reset it is FX(256)
    - After stepping into wave 0 it is FX(256)
-   - After defeating all 3 it is FX(896)
-   - After all three waves are beaten it is FX(2048)
+   - After defeating all 3 it is FX(576)
+   - After all three waves are beaten it is FX(1056)
 
    Ice slide rules from BOLT_PLAN:
    - Speed 0, walk 0x200: returns 0, speed 0x200
@@ -61,14 +61,14 @@ int main(void) {
     check(snow_park_camera_limit(&state), FX(256), "in wave 0 => FX(256)");
 
     /* 3. After defeating all 3 enemies in wave 0: enemies_alive=0, next_wave=1, camera_x=FX(256).
-       enemies_alive==0 && next_wave(1) < 3 => return waves[1].trigger_x = FX(896). */
+       enemies_alive==0 && next_wave(1) < 3 => return waves[1].trigger_x = FX(576). */
     for (int i = 0; i < 3; i++) {
         snow_park_enemy_defeated(&state);
     }
-    check(snow_park_camera_limit(&state), FX(896), "after defeating all 3 => FX(896)");
+    check(snow_park_camera_limit(&state), FX(576), "after defeating all 3 => FX(576)");
 
     /* 4. After all three waves are beaten: enemies_alive=0, next_wave=3.
-       next_wave(3) >= SNOW_PARK_WAVES => return registry camera_max_x = FX(2048). */
+       next_wave(3) >= SNOW_PARK_WAVES => return registry camera_max_x = FX(1056). */
     /* Step past wave 1 trigger */
     wave = snow_park_step(&state, FX(1024));
     check_int(wave, 1, "step triggers wave 1");
@@ -76,6 +76,7 @@ int main(void) {
     for (int i = 0; i < 4; i++) {
         snow_park_enemy_defeated(&state);
     }
+    check(snow_park_camera_limit(&state), FX(896), "after wave 1 => the third wave's trigger");
     /* Step past wave 2 trigger */
     wave = snow_park_step(&state, FX(1024));
     check_int(wave, 2, "step triggers wave 2");
@@ -83,7 +84,7 @@ int main(void) {
     for (int i = 0; i < 5; i++) {
         snow_park_enemy_defeated(&state);
     }
-    check(snow_park_camera_limit(&state), FX(2048), "after all three waves => FX(2048)");
+    check(snow_park_camera_limit(&state), FX(1056), "after all three waves => FX(1056)");
 
     /* --- snow_park_slide tests --- */
 

@@ -5,7 +5,8 @@
  *    console's overrides (wide.c: start_area_layers, spawn_enemies; wide_turtles.c: turtle_run_all). Each entry point
  *    does nothing unless the custom stage is on, so the game with it off is as it was (HASHCHECK).
  *
- *    A stage borrows a host area of the game's (the registry's host_stage). Its own state is a few static variables, outside the work RAM and so
+ *    A stage borrows one or two areas of the game's (the registry's host_stage, where its waves are, and end_stage, its
+ *    end room). Over two, the game's own walk, scroll and area change stay, and the waves only hold the camera. Its state is a few static variables, outside the work RAM and so
  *    outside tmnt_state_hash(), which is why a LAN game refuses it.
  */
 #include "console_internal.h"
@@ -20,9 +21,12 @@
 #define SPAWN_LIST_END          0xFFFFu
 #define SPAWN_LIST_LIMIT        1024     /* records looked at before the list is taken as having no end */
 #define WAVE_MAX                8        /* enemies of one wave alive at once (the waves have 3, 4 and 5) */
+#define OBJECT_SLOTS            50u
+#define TURTLE_OBJECTS          4u
+#define IDLE_OBJECT_SLOT        40u      /* an object of kind 0 the areas start with, nothing of it on the screen */
 
 static uint32_t origin;               /* layer B's x as the area starts: the stage's camera 0 */
-static bool list_skip_pending;        /* the area has started and its spawn list is not yet set aside */
+static bool list_skip_pending;        /* one area: it has started and its spawn list is not yet set aside */
 static uint32_t soldier_record;       /* the spawn list's first Foot soldier's record, the waves' pattern (0: none) */
 static uint32_t tracked[WAVE_MAX];    /* the object slots of the wave's enemies that are alive */
 static int tracked_count;
@@ -34,37 +38,56 @@ bool custom_glue_active(void)
 	return custom_stage_on() != NULL && scene == SCENE_PLAY;
 }
 
-/* start_area_layers, once the game has set the area's layers: the stage's state back to its start */
+/* The stage has a second area, its end room */
+static bool two_areas(void)
+{
+	const custom_stage_def *def = custom_stage_current();
+
+	return def->end_stage != def->host_stage;
+}
+
+/* start_area_layers, once the game has set the area's layers: in the stage's first area its state back to its start;
+   in either, no enemy of a wave held */
 void custom_glue_area_start(void)
 {
 	const custom_stage_ops *ops = custom_stage_on();
 
 	if (ops == NULL)
 		return;
-	ops->reset();
+	if (stage == custom_stage_current()->host_stage)
+		ops->reset();
 	origin = LAYER(LAYER_B)->x;
-	list_skip_pending = true;    /* (spawn_next is set later, by start_area_spawns) */
-	soldier_record = 0;
+	if (!two_areas())    /* (over two, the list may already be set aside: set_spawn_list_aside's) */
+	{
+		list_skip_pending = true;    /* (spawn_next is set later, by start_area_spawns) */
+		soldier_record = 0;
+	}
 	tracked_count = 0;
 	pending_spawns = 0;
 	custom_boss_reset();
 	custom_art_load();    /* (put back where custom_stage_stop is called) */
+	if (ops->area_start != NULL)
+		ops->area_start();
 }
 
-/* The spawn list's enemies are not the stage's: the first Foot soldier's record is kept as the waves' pattern and the
-   list's next record moved to its end, so the game's own spawn_enemies puts in none */
+/* The spawn list's enemies are not the stage's: the list's first Foot soldier's record is kept as the waves' pattern and
+   its next record moved to its end, so the game's own spawn_enemies puts in none. Over two areas, before every one of
+   the game's: an area's list is set, and first read, before start_area_layers says the area has started (so a stage
+   of one area, set aside once after that, has the list's first enemies still: the Dojo's, until it has two) */
 static void set_spawn_list_aside(void)
 {
-	uint32_t record = spawn_next;
+	uint32_t record = spawn_next, soldier = 0;
 
 	for (int count = 0; count < SPAWN_LIST_LIMIT && SPAWN_RECORD(record)->x != SPAWN_LIST_END; count++)
 	{
-		if (soldier_record == 0 && (SPAWN_RECORD(record)->kind_and_parameter >> 8) <= LAST_FOOT_SOLDIER_KIND)
-			soldier_record = record;
+		if (soldier == 0 && (SPAWN_RECORD(record)->kind_and_parameter >> 8) <= LAST_FOOT_SOLDIER_KIND)
+			soldier = record;
 		record += 8u;
 	}
 	spawn_next = record;
 	list_skip_pending = false;
+	if (soldier != 0)
+		soldier_record = soldier;
 }
 
 /* One of the wave's enemies, put in as the game puts in a spawn list's (objects/spawns.c): from the right of the
@@ -123,10 +146,10 @@ void custom_glue_spawn(void)
 
 	if (ops == NULL)
 		return;
-	if (list_skip_pending)
+	if (two_areas() || list_skip_pending)
 		set_spawn_list_aside();
-	if (scene != SCENE_PLAY)
-		return;
+	if (scene != SCENE_PLAY || stage != custom_stage_current()->host_stage)
+		return;    /* (the end room has no waves) */
 	count_defeated(ops);
 	if (ops->frame != NULL)
 		ops->frame((int32_t)(LAYER(LAYER_B)->x - origin));
@@ -146,8 +169,6 @@ void custom_glue_spawn(void)
 		&& (fx_t)(LAYER(LAYER_B)->x - origin) >= ops->camera_limit());
 }
 
-/* turtle_run_all, after the turtles' run: the street's later scroll segments never begin (segment 0 again), the
-   screen may not go past what the waves allow, and the street's TV and Bebop's lines stay off */
 /* Ice (SNOW_ICE_DECEL): a turtle that walked keeps its speed, and once the stick is released it slides on, slowing,
    until it stops or meets a wall. Only on the ground standing or walking (routine 0 or 1, state 0): the attack, hit and jump
    routines clear the slide. A slide never carries the turtle out of the screen: turtle_run_all clamps x after
@@ -180,21 +201,57 @@ void custom_glue_ice(uint32_t object, int32_t walked_dx)
 	}
 }
 
+/* The screen may not scroll past 'limit': the layers all take it, not the segment's own (1328 for the street's) */
+static void set_camera_limit(uint32_t limit)
+{
+	LAYER(WORKING_LAYER)->x_max = limit;
+	LAYER(LAYER_A)->x_max = limit;
+	LAYER(LAYER_B)->x_max = limit;
+}
+
+/* turtle_run_all, after the turtles' run: the screen may not go past what the waves allow, and the host's own goings-on
+   stay off */
 void custom_glue_after_turtles(void)
 {
 	const custom_stage_ops *ops = custom_stage_on();
-	uint32_t limit = 0;
 
 	if (ops == NULL || scene != SCENE_PLAY)
 		return;
-	if (scroll_segment != 0u)
+	if (!two_areas())
 	{
-		scroll_segment = 0u;
-		start_scroll_segment();
+		/* one borrowed area is the whole stage: its later scroll segments never begin, and our limit is its end */
+		if (scroll_segment != 0u)
+		{
+			scroll_segment = 0u;
+			start_scroll_segment();
+		}
+		set_camera_limit(origin + (uint32_t)ops->camera_limit());
 	}
-	limit = origin + (uint32_t)ops->camera_limit();
-	LAYER(WORKING_LAYER)->x_max = limit;
-	LAYER(LAYER_A)->x_max = limit;    /* (the layers all take the stage's limit, not the segment's own: 1328 for the street's) */
-	LAYER(LAYER_B)->x_max = limit;
+	else if (stage == custom_stage_current()->host_stage && scroll_segment == 0u)
+		set_camera_limit(origin + (uint32_t)ops->camera_limit());    /* (the corridor's own end once the waves are beaten) */
 	ops->host_quiet();
+}
+
+unsigned custom_glue_strays(void)
+{
+	unsigned strays = 0;
+
+	for (uint32_t slot = TURTLE_OBJECTS; slot < OBJECT_SLOTS; slot++)
+	{
+		const uint32_t object = OBJECT_ADDRESS(slot);
+		bool waves_own = false;
+
+		for (int index = 0; index < tracked_count; index++)
+			waves_own = waves_own || tracked[index] == object;
+		if (slot != IDLE_OBJECT_SLOT && !waves_own && (OBJECT(object)->flags & 1u) != 0u)
+			strays++;
+	}
+	return strays;
+}
+
+/* The game's fire along the areas' bottom and top (layer A, from the main loop): none over a custom stage */
+void animate_fire_tiles(uint32_t *p_third_row_offset, uint32_t *p_second_row_offset)
+{
+	if (custom_stage_on() == NULL)
+		original_animate_fire_tiles(p_third_row_offset, p_second_row_offset);
 }

@@ -1,6 +1,6 @@
 # tmnt_console_headless --actions: the menu's SNOWY CENTRAL PARK (the second last line: UP twice wraps to it; the last is HIGH-TECH DOJO) and its turtle choice.
-# Run with --script tests/console/snow_park_play.txt --frames 9800: the stage to Tora's defeat and back on the menu
-# (a run of two players needs more: see tests/custom/check_stage.py)
+# Run with --script tests/console/snow_park_play.txt --frames 9800: the stage into its second part, the apartment
+# (its boss: Bolt 04 Task 4.10)
 200 accept
 500 up
 505 up

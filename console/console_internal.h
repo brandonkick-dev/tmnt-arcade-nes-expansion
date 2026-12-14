@@ -247,9 +247,10 @@ typedef struct
 	const custom_art_set *art;
 	const custom_map_def *map;
 	const custom_boss_ops *boss;
+	void (*area_start)(void);    /* as each of its areas starts, or NULL */
 } custom_stage_ops;
 
-const custom_stage_ops *custom_stage_on(void);                /* the active stage's, on its host stage in a game; else NULL */
+const custom_stage_ops *custom_stage_on(void);                /* the active stage's, on one of its host stages in a game; else NULL */
 const custom_stage_ops *custom_stage_ops_current(void);       /* the selected stage's (even off its host), or NULL */
 
 /* The custom stage's glue (custom_glue.c: the waves and scroll lock), called from the overrides in
@@ -257,6 +258,7 @@ const custom_stage_ops *custom_stage_ops_current(void);       /* the selected st
 void custom_glue_area_start(void);
 void custom_glue_spawn(void);
 void custom_glue_after_turtles(void);
+unsigned custom_glue_strays(void);    /* live objects that are neither turtles nor the waves' enemies (for the test) */
 
 /* The custom stage is over (menu.c): stopped, its art restored, the level select's area as the player had it */
 void console_custom_stage_over(void);

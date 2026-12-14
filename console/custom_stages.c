@@ -3,13 +3,12 @@
  *
  *    custom_glue.c, custom_boss.c, custom_art.c and custom_map.c keep their entry points (the callers in wide.c,
  *    wide_turtles.c, console.c and menu.c are as they were) and call the active stage's operations from here. Stage 101
- *    (SNOWY CENTRAL PARK) is the one entry for now: thin adapters over custom/stages/stage_snow_park.c and Tora's code
- *    in custom_boss.c, so its behaviour is exactly what it was. Each stage owns its state in a static here.
+ *    (SNOWY CENTRAL PARK) has thin adapters over custom/stages/stage_snow_park.c. Each stage owns its state in a static
+ *    here.
  */
 #include "console_internal.h"
 
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
-#include "stages/snow_park_map.h"
 #include "custom_art.h"
 #include "stages/dojo_map.h"
 #include "stages/stage_dojo.h"
@@ -18,18 +17,11 @@
 
 #include <stdio.h>
 
-#include "tora_art.h"
-#include "snow_art.h"
 #include "dojo_art.h"
 #include "shogun_art.h"
 #include "bosses/shogun_sprite.h"
 
-#define TORA_FIRST_CODE      0x3240u    /* pose p: cells TORA_FIRST_CODE + p * 16 */
-#define TORA_POSES           8u
-#define BACKGROUND_FIRST     0x4000u    /* kind k (sky 0, ground 1): tiles BACKGROUND_FIRST + k * 16 + ty * 4 + tx */
-#define BACKGROUND_KINDS     2u
-#define TORA_PALETTE_FIRST   384u       /* sprite bank 8 */
-#define SNOW_PALETTE_FIRST   752u       /* layer B colour 7 */
+#define APRIL_SLOT           47u        /* April's object in areas 0 and 1 (SPIKE_04_HOST) */
 
 /* ---- Stage 101: SNOWY CENTRAL PARK ---- */
 
@@ -65,39 +57,27 @@ static int32_t park_camera_limit(void)
 	return snow_park_camera_limit(&park);
 }
 
-/* The street's TV and Bebop's lines stay off */
+/* The burning building's corridor and apartment (areas 0 and 1), quiet: no April (the object in her slot goes) and
+   neither her cry nor the turtles'. Run as each of the two areas starts */
+static void park_area_start(void)
+{
+	OBJECT(OBJECT_ADDRESS(APRIL_SLOT))->flags = 0u;
+	balloons_said = 1u;
+}
+
+/* and each frame of the play: no missiles on turtles who stand still */
 static void park_host_quiet(void)
 {
-	tv_time = 0xFFFFu;
-	bebop_exchange_lines = 0u;
+	hurry_time = 0u;
 }
 
-/* The atlases' frames, one pose each, in tora_pose_id's order (custom/bosses/tora_sprite.h) */
-static const uint16_t *const tora_poses[TORA_POSES] = {
-	tora_art_frame_tora_idle, tora_art_frame_tora_walk_a, tora_art_frame_tora_walk_b, tora_art_frame_tora_leap,
-	tora_art_frame_tora_breath, tora_art_frame_tora_hurt, tora_art_frame_tora_down, tora_art_frame_tora_puff,
-};
-static const uint16_t *const background_kinds[BACKGROUND_KINDS] = { snow_art_frame_snow_sky, snow_art_frame_snow_ground };
-
-static const custom_art_set park_art = {
-	TORA_FIRST_CODE, TORA_POSES, tora_poses, tora_art_cells, tora_art_palette, TORA_PALETTE_FIRST,
-	BACKGROUND_FIRST, BACKGROUND_KINDS, background_kinds, snow_art_cells, snow_art_palette, SNOW_PALETTE_FIRST,
-};
-
-static void park_build_blocks(uint8_t *blocks, const uint8_t (*floor_cells)[16])
+/* The glue's own state of the stage, for the test */
+static void park_describe(char *text, size_t size)
 {
-	snow_map_build_blocks(blocks, floor_cells);
+	snprintf(text, size, ", park wave %u alive %u camera %d scene %u strays %u cried %u idle %u drill %d screen %u",
+		(unsigned)park.next_wave, (unsigned)park.enemies_alive, (int)(park.camera_x >> 8), (unsigned)scene,
+		custom_glue_strays(), (unsigned)balloons_said, (unsigned)hurry_time, (int)(int8_t)drill_arrival, (unsigned)(LAYER(LAYER_B)->x >> 8));
 }
-
-static void park_build_map(uint8_t *map)
-{
-	snow_map_build_map(map);
-}
-
-static const custom_map_def park_map = {
-	SNOW_MAP_ROWS, SNOW_MAP_WIDTH, SNOW_MAP_ROWS * SNOW_BLOCK_BYTES, SNOW_MAP_ROWS * SNOW_MAP_WIDTH, true,
-	park_build_blocks, park_build_map,
-};
 
 /* ---- Stage 102: HIGH-TECH DOJO (the Technodrome's area 8) ---- */
 
@@ -223,14 +203,16 @@ static const custom_stage_ops stages[] = {
 	{
 		CUSTOM_STAGE_SNOW_PARK,
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
-		snow_park_slide, park_host_quiet, NULL, NULL, NULL,
-		&park_art, &park_map, &tora_boss_ops,
+		NULL, park_host_quiet, NULL, NULL, park_describe,
+		NULL, NULL, NULL,    /* (no art or map of ours until 4.12; its boss comes out of the drill in 4.10) */
+		park_area_start,
 	},
 	{
 		CUSTOM_STAGE_DOJO,
 		dojo_op_reset, dojo_op_wave_step, dojo_op_enemy_defeated, dojo_op_enemies_alive, dojo_op_waves_done,
 		dojo_op_camera_limit, NULL, dojo_host_quiet, dojo_frame, dojo_palettes, dojo_describe,
 		&dojo_art_set, &dojo_map_def, &shogun_boss_ops,
+		NULL,
 	},
 };
 
@@ -250,7 +232,7 @@ const custom_stage_ops *custom_stage_on(void)
 {
 	const custom_stage_def *def = custom_stage_current();
 
-	if (def == NULL || game_state != GAME_STATE_GAME || stage != def->host_stage)
+	if (def == NULL || game_state != GAME_STATE_GAME || !stage_registry_hosts(def, stage))
 		return NULL;
 	return custom_stage_ops_current();
 }

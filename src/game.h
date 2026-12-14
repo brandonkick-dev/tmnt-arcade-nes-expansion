@@ -2725,6 +2725,7 @@ void drill_arrival_end(void);
 
 /* stage/fire.c: the fire's tiles redrawn in the first two areas */
 void animate_fire_tiles(uint32_t *p_third_row_offset, uint32_t *p_second_row_offset);
+void CONSOLE_ORIGINAL(animate_fire_tiles)(uint32_t *p_third_row_offset, uint32_t *p_second_row_offset);
 
 /* stage/floor_map.c: the floor map's cells around an object, for the turtles, the enemies and the missiles */
 uint32_t read_floor_cells_on_screen(uint32_t object);

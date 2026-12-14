@@ -1,6 +1,6 @@
 # tmnt_console_headless --script, with tests/console/snow_park.txt: player 1 (Leonardo, the turtle choice's first)
-# walks right and attacks every 30 frames from 1400 to 9700: three waves of Foot soldiers, then Tora (in from about
-# frame 8870, beaten about 9570), the area's end and the menu (by 9750)
+# walks right and attacks every 30 frames from 1400 to 9700: in the Snow stage three waves of Foot soldiers and the
+# apartment (tests/custom/check_stage.py also plays the Dojo's checks with it)
 900 press jump1 2
 1300 hold right1
 1400 press attack1 2

@@ -11,21 +11,19 @@
 0. HIGH-TECH DOJO from the menu (the last item) starts custom stage 102 in area 8; after a quit the level select has its
    own area back (Bolt 03 Task 3.10).
 
-1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last): the game says "custom stage 101", and its map is drawn in the snow palette
-   (colour 752's first pen, (82, 90, 115), covers much of the screen: the street's own map has none of it).
+1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last) is custom stage 101 over areas 0 and 1 (Bolt 04
+   Task 4.9): no intro or title card, no fire, no April, no cries, no missiles, nothing from the areas' spawn lists; its
+   three waves hold the camera at 256, 576 and 896 (WIDE 0 and 3), which never passes the corridor's 1056, and after the
+   last the game's own walk leads into the apartment (area 1). Its boss comes back with Task 4.10.
 2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
-   played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back).
+   played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back). And area 0,
+   after a quit from the stage's second part, is as in a fresh boot: its walls the same pixels, its fire and cry back.
 
-3. The whole stage, as the committed tests/console/snow_park.txt and snow_park_play.txt play it: a turtle that walks
-   right and attacks clears the three waves, Tora comes in, is beaten, the area ends and the game ends on the menu with
-   the stage off (the menu at frame 9750, a fight at 9400). Run twice: the state and picture hashes are identical.
+3. The stage's scripted run, as the committed tests/console/snow_park.txt and snow_park_play.txt play it, into the
+   apartment; run twice: the state and picture hashes are identical.
 
-4. Tora's attacks: a turtle that stops attacking as Tora comes in is hurt by his leap and by his breath (the dump's
-   "hurt by leap N breath M"), each at least once.
-
-5. Two players: the same stage with a second turtle (it comes in at the turtle choice with its attack button) is as
-   playable: Tora comes in and takes hits from both, and the game ends on the menu. The camera is slower with two
-   (Tora is in from about frame 13100).
+4. Two players: the same stage with a second turtle (it comes in at the turtle choice with its attack button) reaches the
+   apartment too. The camera is slower with two.
 
 The headless games run side by side, one a core (each writes only into its own folder under WORK_DIR), and the checks
 read them afterwards: the test takes about as long as the longest run, not their sum.
@@ -42,7 +40,8 @@ from PIL import Image
 import numpy as np
 
 SKIP = 77
-SNOW_PEN = (82, 90, 115)    # snow_art_palette[1], RGB555 14698
+BALLOON_RGB = (123, 123, 214)    # a speech balloon's fill (the game's)
+PARK_TRIGGERS = {1: 256, 2: 576, 3: 896}    # the Snow stage's waves' cameras
 DOJO_PEN = 7365             # dojo_art_palette[1], the wall's light grey (BGR555: red in the low bits)
 SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB 255, 255, 206)
 PANEL_BRIGHT_RGB = (255, 99, 0)    # console/custom_stages.c PANEL_BRIGHT 0x019F
@@ -54,6 +53,10 @@ WAVE_DUMPS = list(range(1500, 9001, 500))
 SHOGUN_DUMPS = list(range(8500, 10501, 40))
 PAIR_DEFEAT = list(range(10100, 10451, 50))
 PAIR_LAST = list(range(10480, 10581, 10))
+# the Snow stage's two parts: its start (the turtles' cry), its walk, and the apartment's start (April's cry)
+CORRIDOR_DUMPS = sorted({860, 880, 900, 920, 950, 1000} | set(range(1050, 7101, 150)) | set(range(6780, 7000, 30)))
+FRESH_FRAME = 3900     # area 0 in play with its cry and fire, in fresh_first.actions' run
+QUIT_FRAME = 9400      # the same moment after the stage and a quit, in corridor.actions' run
 
 
 def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False, wide=None):
@@ -88,11 +91,12 @@ def write_scripts(work):
     alone = ["900 press jump1 2\n", "1300 hold right1\n"]
     pair = ["650 press attack2 2\n", "700 press attack2 2\n", "750 press attack2 2\n", "900 press jump1 2\n",
             "1300 hold right1\n", "1300 hold right2\n"]
+    corridor = alone + every_30(1400, 7000, 1) + ["7000 release right1\n"]    # (into the apartment, then still)
     scripts = {
+        "corridor": corridor,
         "idle_dojo": alone + every_30(1400, 8450, 1),    # (attacks only until the Dojo's waves are beaten)
-        "idle": alone + every_30(1400, 8880, 1),         # (the same, until Tora is in)
         "pair_dojo": pair + every_30(1400, 10440, 2),
-        "two": pair + every_30(1400, 14000, 2),
+        "two": pair + every_30(1400, 9000, 2),
     }
     os.makedirs(work, exist_ok=True)
     paths = {}
@@ -114,14 +118,16 @@ def start_runs(pool, headless, assets, source, work):
         runs[name] = pool.submit(run, headless, assets, source, work, name, actions, frames, dumps, script, hashes, wide)
 
     # (the longest first, so that with few cores they do not end up alone at the end)
-    play("two", "custom/stage.actions", 14100, [13500, 14050], made["two"])
-    play("fight", "console/snow_park.txt", 9800, [9400, 9750], snow_play, True)
+    play("corridor", "custom/corridor.actions", QUIT_FRAME + 10, CORRIDOR_DUMPS + [QUIT_FRAME], made["corridor"])
+    play("corridor_wide", "custom/stage.actions", 7110, CORRIDOR_DUMPS, made["corridor"], wide=3)
+    play("fresh_first", "custom/fresh_first.actions", FRESH_FRAME + 10, [FRESH_FRAME])
+    play("two", "custom/stage.actions", 9010, [9000], made["two"])
+    play("fight", "console/snow_park.txt", 9800, [9400], snow_play, True)
     play("fight2", "console/snow_park.txt", 9800, [9400], snow_play, True)
     play("dojo_fight", "console/dojo.txt", 9800, [9000, 9750], dojo_play, True)
     play("dojo_fight2", "console/dojo.txt", 9800, [9000], dojo_play, True)
     play("pair_dojo", "custom/dojo.actions", 10590, [10000] + PAIR_DEFEAT + PAIR_LAST, made["pair_dojo"])
     play("shogun", "custom/dojo.actions", 10510, SHOGUN_DUMPS, made["idle_dojo"])
-    play("idle", "custom/stage.actions", 9450, [9400], made["idle"])
     for wide in (0, 3):
         play(f"dojo_waves{wide}", "custom/dojo.actions", 9010, WAVE_DUMPS, snow_play, wide=wide)
     play("after", "custom/after_stage.actions", 3350, [3300])
@@ -130,7 +136,6 @@ def start_runs(pool, headless, assets, source, work):
     play("host_fresh", "custom/fresh_host.actions", 3350, [3300])
     play("dojo_after", "custom/dojo_after.actions", 3350, [3300])
     play("dojo_panels", "custom/dojo.actions", 2340, [1500] + PANEL_DUMPS, snow_play)
-    play("stage", "custom/stage.actions", 1100, [1000])
     play("dojo", "custom/dojo.actions", 1100, [1000])
     return runs
 
@@ -149,12 +154,73 @@ def main():
 def check(runs, work):
     failures = []
 
-    described, pictures = runs["stage"].result()
-    if "custom stage 101" not in described.get(1000, ""):
-        failures.append("the menu's SNOWY CENTRAL PARK did not start custom stage 101: " + described.get(1000, "?"))
-    snow = int((pictures[1000] == np.array(SNOW_PEN)).all(axis=2).sum())
-    if snow < 3000:
-        failures.append(f"the stage's map is not drawn in the snow palette ({snow} pixels of {SNOW_PEN})")
+    def flames(picture):    # the fire's pixels along the bottom of the screen
+        red, green, blue = (picture[190:224, :, n] for n in range(3))
+        return int(((red >= 240) & (green >= 130) & (blue <= 200)).sum())
+
+    def balloon(picture):
+        return int((picture == np.array(BALLOON_RGB)).all(axis=2).sum())
+
+    # the stage's two parts, in WIDE 0 and 3
+    park = re.compile(r"area (\d+), .*park wave (\d) alive (\d+) camera (\d+) scene (\d+) strays (\d+) cried (\d+) idle (\d+) drill (-?\d+) screen (\d+)")
+    for run_name, wide in (("corridor", 0), ("corridor_wide", 3)):
+        seen, pictures = runs[run_name].result()
+        where = f"the Snow stage in WIDE {wide}"
+        if "custom stage 101" not in seen.get(1000, "") or "area 0" not in seen.get(1000, ""):
+            failures.append(f"{where}: the menu's SNOWY CENTRAL PARK did not start custom stage 101 in area 0: " + seen.get(1000, "?"))
+        held, apartment, problems = set(), 0, []
+        for frame in CORRIDOR_DUMPS:
+            found = park.search(seen.get(frame, ""))
+            if not found:
+                problems.append(f"frame {frame}: no park text: " + seen.get(frame, "?"))
+                continue
+            area, wave, alive, camera, scene, strays, cried, idle, drill, screen = (int(n) for n in found.groups())
+            if scene == 3 or (frame == 1000 and scene != 4):
+                problems.append(f"frame {frame}: scene {scene}: an intro or title card, not the play")
+            if camera > 1056:
+                problems.append(f"frame {frame}: the camera passed 1056: {camera}")
+            # (the game's own scroll, layer B's x: the corridor ends at 1088, the apartment at 160, where it stops)
+            if scene == 4 and screen > (1088 if area == 0 else 160):    # (scene 5 is the walk between them)
+                problems.append(f"frame {frame}, area {area}: the screen scrolled past the area's end: {screen}")
+            if scene == 4 and area == 1 and drill != 0 and screen != 160:
+                problems.append(f"frame {frame}: the drill began with the screen at {screen}, not the apartment's end")
+            if alive > 0:
+                held.add(wave)
+                if camera != PARK_TRIGGERS[wave]:
+                    problems.append(f"frame {frame}: wave {wave} alive but the camera not held at {PARK_TRIGGERS[wave]}: {camera}")
+            # (no April and nothing from the lists: seen before the first wave and in the apartment before the drill, when
+            # no beaten enemy's pieces and none of the drill's are about)
+            if ((area == 0 and wave == 0) or (area == 1 and drill == 0)) and strays != 0:
+                problems.append(f"frame {frame}, area {area}: {strays} objects of the area's own are alive")
+            if scene == 4 and cried != 1 and drill == 0:    # (scene 5, the walk into the apartment, resets it)
+                problems.append(f"frame {frame}: the cries are not marked as said: {cried}")
+            if idle > 1:
+                problems.append(f"frame {frame}: the missiles' clock runs: {idle}")
+            if wide == 0 and flames(pictures[frame]) > 500:    # (an attack's flash has a few such pixels)
+                problems.append(f"frame {frame}: the fire is drawn ({flames(pictures[frame])} pixels)")
+            if wide == 0 and balloon(pictures[frame]) > 500:    # (the cry's own picture: the game's count of them ends at 1 either way)
+                problems.append(f"frame {frame}: someone's cry is on the screen")
+            if area == 1:
+                apartment += 1
+                if camera != 1056:
+                    problems.append(f"frame {frame}: in the apartment, but the corridor was left at camera {camera}")
+        if held != {1, 2, 3}:
+            problems.append(f"waves seen holding the camera: {sorted(held)}, expected 1, 2 and 3")
+        if apartment == 0:
+            problems.append("the apartment (area 1) was never reached")
+        failures.extend(f"{where}, {problem}" for problem in problems[:6])
+
+    quit_seen, quit_shown = runs["corridor"].result()
+    first, first_shown = runs["fresh_first"].result()
+    text = quit_seen.get(QUIT_FRAME, "")
+    if "area 0" not in text or "custom stage" in text:
+        failures.append("after a quit from the apartment: not area 0 with no stage on: " + text)
+    walls = slice(48, 140)    # (the walls and doors: under the players' boxes, over everyone's heads)
+    if np.abs(quit_shown[QUIT_FRAME][walls] - first_shown[FRESH_FRAME][walls]).max() != 0:
+        failures.append("area 0 after the stage is not a fresh boot's picture: " + first.get(FRESH_FRAME, "?"))
+    for name, picture in (("after the stage", quit_shown[QUIT_FRAME]), ("fresh", first_shown[FRESH_FRAME])):
+        if flames(picture) < 3000 or balloon(picture) < 1000:
+            failures.append(f"area 0 {name}: fire {flames(picture)} pixels and cry {balloon(picture)}, both expected back")
 
     after, shown = runs["after"].result()
     fresh, normal = runs["fresh"].result()
@@ -284,33 +350,22 @@ def check(runs, work):
     if not any("page menu" in duo.get(frame, "") and "custom stage" not in duo.get(frame, "") for frame in last):
         failures.append("two players: the game did not end on the menu with the stage off after Shogun")
 
-    # the fight, as committed (tests/console/snow_park*.txt: the menu to Tora's defeat), run twice: the same hashes
+    # the Snow stage's scripted run (tests/console/snow_park*.txt), twice: the same hashes, and in the apartment
     fight, _ = runs["fight"].result()
     runs["fight2"].result()
     for kind in ("state", "video"):
         with open(os.path.join(work, "fight", kind + ".hashes"), "rb") as one, \
                 open(os.path.join(work, "fight2", kind + ".hashes"), "rb") as two:
             if one.read() != two.read():
-                failures.append(f"the fight: two runs of the same script have different {kind} hashes")
-    if "custom stage 101" not in fight.get(9400, "") or "page game" not in fight.get(9400, ""):
-        failures.append("the fight: not in the stage's play at frame 9400: " + fight.get(9400, "?"))
-    if "page menu" not in fight.get(9750, "") or "custom stage" in fight.get(9750, ""):
-        failures.append("the fight: Tora's defeat did not end the game on the menu with the stage off: " + fight.get(9750, "?"))
+                failures.append(f"the Snow stage's run: two runs of the same script have different {kind} hashes")
+    if "custom stage 101" not in fight.get(9400, "") or "area 1" not in fight.get(9400, ""):
+        failures.append("the Snow stage's run: not in the apartment at frame 9400: " + fight.get(9400, "?"))
 
-    # Tora against an idle turtle: attacks only until he is in (about frame 8870), then none
-    attacked, _ = runs["idle"].result()
-    text = attacked.get(9400, "")
-    found = re.search(r"hurt by leap (\d+) breath (\d+)", text)
-    leap, breath = (int(found.group(1)), int(found.group(2))) if found else (0, 0)
-    if leap < 1 or breath < 1:
-        failures.append(f"Tora's attacks on an idle turtle by frame 9400: leap {leap}, breath {breath}: " + text)
-
-    # two players: player 2 joins in the turtle choice (attack), both walk right and attack
+    # two players
     pair, _ = runs["two"].result()
-    if "slots 1 0 -1 -1" not in pair.get(13500, "") or "tora health" not in pair.get(13500, ""):
-        failures.append("two players: not both in the stage, or no Tora, at frame 13500: " + pair.get(13500, "?"))
-    if "page menu" not in pair.get(14050, "") or "custom stage" in pair.get(14050, ""):
-        failures.append("two players: the game did not end on the menu with the stage off: " + pair.get(14050, "?"))
+    if "slots 1 0 -1 -1" not in pair.get(9000, "") or "custom stage 101" not in pair.get(9000, "") \
+            or "area 1" not in pair.get(9000, ""):
+        failures.append("two players: not both in the apartment at frame 9000: " + pair.get(9000, "?"))
 
     for failure in failures:
         print("FAIL:", failure)

@@ -5,13 +5,13 @@
 
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
-static int test_end_stage_equals_host(void) {
+static int test_end_stages(void) {
     const custom_stage_def *park = stage_registry_find(CUSTOM_STAGE_SNOW_PARK);
     const custom_stage_def *dojo = stage_registry_find(CUSTOM_STAGE_DOJO);
 
     CHECK(park != NULL && dojo != NULL);
-    CHECK(park->end_stage == 2 && park->end_stage == park->host_stage);
-    CHECK(dojo->end_stage == 8 && dojo->end_stage == dojo->host_stage);
+    CHECK(park->host_stage == 0 && park->end_stage == 1);    /* two areas */
+    CHECK(dojo->end_stage == 8 && dojo->end_stage == dojo->host_stage);    /* one */
     return 0;
 }
 
@@ -30,7 +30,7 @@ static int test_hosts_null(void) {
 }
 
 int main(void) {
-    CHECK(test_end_stage_equals_host() == 0);
+    CHECK(test_end_stages() == 0);
     CHECK(test_hosts_both() == 0);
     CHECK(test_hosts_null() == 0);
 
@@ -43,9 +43,9 @@ int main(void) {
     s = stage_registry_find(CUSTOM_STAGE_SNOW_PARK);
     CHECK(s != NULL);
     CHECK(s->custom_id == CUSTOM_STAGE_SNOW_PARK);
-    CHECK(s->host_stage == 2);
+    CHECK(s->host_stage == 0);  /* the burning building */
     CHECK(s->camera_min_x == FX(0));
-    CHECK(s->camera_max_x == FX(2048));
+    CHECK(s->camera_max_x == FX(1056));
     CHECK(s->floor_top_y == FX(24));
     CHECK(s->floor_bottom_y == FX(104));
     CHECK(s->title != NULL);

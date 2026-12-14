@@ -4,11 +4,11 @@
 static const custom_stage_def stages[] = {
     {
         CUSTOM_STAGE_SNOW_PARK,
-        2,                          /* borrows stage 2 (street) */
-        FX(0),  FX(2048),
+        0,                          /* borrows stage 0 (the burning building's corridor) */
+        FX(0),  FX(1056),           /* the corridor's travel: layer B from 32 to 1088 */
         FX(24), FX(104),
         "SNOWY CENTRAL PARK",
-        2                           /* one area: the host again */
+        1                           /* its end room: stage 1 (the apartment) */
     },
     {
         CUSTOM_STAGE_DOJO,

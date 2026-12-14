@@ -13,7 +13,7 @@
 
 /* areas 0 and 1, in play or the apartment's exit: the fire's tiles redrawn, a spot a frame, a new frame
    every four */
-void animate_fire_tiles(uint32_t *p_third_row_offset, uint32_t *p_second_row_offset)
+void CONSOLE_ORIGINAL(animate_fire_tiles)(uint32_t *p_third_row_offset, uint32_t *p_second_row_offset)
 {
 	uint32_t third_row_offset = *p_third_row_offset;
 	uint32_t second_row_offset = *p_second_row_offset;

@@ -349,6 +349,8 @@ void area_setup_done(void)
 		return;
 	}
 	rush_announced = 0u;
+	if (custom_stage_on() != NULL && area == 0u)
+		scene++;    /* (a custom stage in the first area: no intro and no title card, scene 2 straight to the play's) */
 	original_area_setup_done();
 }
 
