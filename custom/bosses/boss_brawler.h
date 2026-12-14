@@ -38,7 +38,9 @@ typedef struct {
     int8_t facing;                      /* -1 left, +1 right */
 } boss_brawler;
 
-void brawler_init(boss_brawler *b, fx_t x, fx_t y);   /* IDLE, full health, facing -1, counters 0, arena INT32_MIN..MAX */
+void brawler_init(boss_brawler *b, fx_t x, fx_t y);   /* IDLE, full health, facing -1, counters 0 but charge_wait
+                                                         (CHARGE_WAIT), arena INT32_MIN..MAX */
+/* Set the arena right after init: in the default one a charge has no wall to end at */
 void brawler_set_arena(boss_brawler *b, fx_t min_x, fx_t max_x, fx_t min_y, fx_t max_y);
 void brawler_update(boss_brawler *b, fx_t target_x, fx_t target_y);   /* one frame */
 bool brawler_take_hit(boss_brawler *b, uint8_t damage);    /* false if ignored */

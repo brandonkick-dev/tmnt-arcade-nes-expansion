@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "bosses/boss_brawler.h"
 
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
@@ -11,6 +12,7 @@ static boss_brawler at_home(void)
 {
     boss_brawler b;
 
+    memset(&b, 0xAA, sizeof(b));    /* (so that init has to set every field) */
     brawler_init(&b, HOME_X, HOME_Y);
     return b;
 }
@@ -69,6 +71,10 @@ static int test_walk_both_axes(void)
     /* and inside the arena */
     brawler_set_arena(&b, FX(0), FX(500), FX(40), b.pos_y);
     run(&b, 10, FAR_X, FX(80));
+    CHECK(b.pos_y == HOME_Y + BRAWLER_WALK_Y - 0x20);
+
+    brawler_set_arena(&b, FX(0), FX(500), b.pos_y, FX(90));
+    run(&b, 10, FAR_X, FX(20));
     CHECK(b.pos_y == HOME_Y + BRAWLER_WALK_Y - 0x20);
     return 0;
 }
@@ -301,6 +307,34 @@ static int test_charge_cannot_be_hit(void)
     return 0;
 }
 
+/* A blow is aimed at where the target is as it starts, here one struck back to a target gone behind him */
+static int test_strike_faces_target(void)
+{
+    boss_brawler b = at_home();
+
+    for (unsigned hit = 1; hit <= BRAWLER_HITS_BACK; hit++) {
+        CHECK(brawler_take_hit(&b, 2));
+        run(&b, BRAWLER_HURT_FRAMES, HOME_X + FX(300), HOME_Y);
+    }
+    CHECK(b.mode == BRAWLER_STRIKE && b.facing == -1);
+    run(&b, 1, HOME_X + FX(300), HOME_Y);
+    CHECK(b.facing == 1);
+    run(&b, 1, HOME_X - FX(300), HOME_Y);      /* and does not turn after that */
+    CHECK(b.facing == 1);
+    return 0;
+}
+
+static int test_hit_while_striking(void)
+{
+    boss_brawler b = at_home();
+
+    run(&b, 1, HOME_X + FX(10), HOME_Y);
+    CHECK(b.mode == BRAWLER_STRIKE && b.strike_back == 0);
+    CHECK(brawler_take_hit(&b, 2));
+    CHECK(b.mode == BRAWLER_HURT && b.health == BRAWLER_MAX_HEALTH - 2 && !brawler_strike_live(&b));
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_init() == 0);
@@ -313,6 +347,8 @@ int main(void)
     CHECK(test_hurt_ignores_hit() == 0);
     CHECK(test_strikes_back_after_three() == 0);
     CHECK(test_defeated() == 0);
+    CHECK(test_strike_faces_target() == 0);
+    CHECK(test_hit_while_striking() == 0);
     CHECK(test_charges_when_far_on_row() == 0);
     CHECK(test_no_charge_near_or_off_row() == 0);
     CHECK(test_charge_waits() == 0);

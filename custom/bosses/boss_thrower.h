@@ -46,6 +46,7 @@ typedef struct {
 } boss_thrower;
 
 void thrower_init(boss_thrower *t, fx_t x, fx_t y);   /* IDLE, full health, facing -1, counters 0, arena INT32_MIN..MAX */
+/* Set the arena right after init: in the default one a thrown ball is never gone, and no other drops */
 void thrower_set_arena(boss_thrower *t, fx_t min_x, fx_t max_x, fx_t min_y, fx_t max_y);
 void thrower_update(boss_thrower *t, fx_t target_x, fx_t target_y);   /* one frame */
 bool thrower_take_hit(boss_thrower *t, uint8_t damage);    /* false if ignored */

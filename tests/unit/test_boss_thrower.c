@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "bosses/boss_thrower.h"
 
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
@@ -11,6 +12,7 @@ static boss_thrower at_home(void)
 {
     boss_thrower t;
 
+    memset(&t, 0xAA, sizeof(t));    /* (so that init has to set every field) */
     thrower_init(&t, HOME_X, HOME_Y);
     return t;
 }
@@ -213,6 +215,10 @@ static int test_walk_both_axes(void)
     thrower_set_arena(&t, FX(0), FX(500), FX(40), t.pos_y);
     run(&t, 10, FAR_X, FX(80));
     CHECK(t.pos_y == HOME_Y + THROWER_WALK_Y - 0x20);
+
+    thrower_set_arena(&t, FX(0), FX(500), t.pos_y, FX(90));
+    run(&t, 10, FAR_X, FX(20));
+    CHECK(t.pos_y == HOME_Y + THROWER_WALK_Y - 0x20);
     return 0;
 }
 
@@ -307,6 +313,51 @@ static int test_defeated(void)
     return 0;
 }
 
+static int test_walk_into_reach(void)
+{
+    boss_thrower t = at_home();
+
+    run(&t, THROWER_IDLE_FRAMES + 1, FAR_X, HOME_Y);
+    CHECK(t.mode == THROWER_WALK);
+    run(&t, 1, t.pos_x + FX(40), HOME_Y);
+    CHECK(t.mode == THROWER_SWIPE && t.timer == 0);
+
+    t = at_home();                      /* not yet able to swipe: he stands */
+    run(&t, THROWER_IDLE_FRAMES, FAR_X, HOME_Y);
+    t.swipe_wait = 10;
+    run(&t, 1, HOME_X + FX(40), HOME_Y);
+    CHECK(t.mode == THROWER_WALK && t.pos_x == HOME_X);
+    return 0;
+}
+
+/* A blow is aimed at where the target is as it starts, here one struck back to a target gone behind him */
+static int test_swipe_faces_target(void)
+{
+    boss_thrower t = at_home();
+
+    for (unsigned hit = 1; hit <= THROWER_HITS_BACK; hit++) {
+        CHECK(thrower_take_hit(&t, 2));
+        run(&t, THROWER_HURT_FRAMES, HOME_X + FX(300), HOME_Y);
+    }
+    CHECK(t.mode == THROWER_SWIPE && t.facing == -1);
+    run(&t, 1, HOME_X + FX(300), HOME_Y);
+    CHECK(t.facing == 1);
+    run(&t, 1, HOME_X - FX(300), HOME_Y);      /* and does not turn after that */
+    CHECK(t.facing == 1);
+    return 0;
+}
+
+static int test_hit_while_swiping(void)
+{
+    boss_thrower t = at_home();
+
+    run(&t, 1, HOME_X + FX(10), HOME_Y);
+    CHECK(t.mode == THROWER_SWIPE && t.strike_back == 0);
+    CHECK(thrower_take_hit(&t, 2));
+    CHECK(t.mode == THROWER_HURT && t.health == THROWER_MAX_HEALTH - 2 && !thrower_swipe_live(&t));
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_init() == 0);
@@ -318,6 +369,9 @@ int main(void)
     CHECK(test_hurt_ignores_hit() == 0);
     CHECK(test_strikes_back_after_three() == 0);
     CHECK(test_defeated() == 0);
+    CHECK(test_walk_into_reach() == 0);
+    CHECK(test_swipe_faces_target() == 0);
+    CHECK(test_hit_while_swiping() == 0);
     CHECK(test_catch_after_walk() == 0);
     CHECK(test_ice_falls_on_him() == 0);
     CHECK(test_catch_then_throw() == 0);
