@@ -5,9 +5,12 @@
 #include <stdint.h>
 #include "entities/fixed.h"
 
-/* The snow stage's boss (SPIKE_04_BOSSES.md): he walks up to his target, across and in depth, and swipes close up. */
+/* The snow stage's boss (SPIKE_04_BOSSES.md): he walks up to his target, across and in depth, and swipes close up. After
+ * a walk a ball of ice drops on him from the ceiling: he catches it and throws it along his row. */
 
-typedef enum { THROWER_IDLE, THROWER_WALK, THROWER_SWIPE, THROWER_HURT, THROWER_DEFEATED } thrower_mode;
+typedef enum { THROWER_IDLE, THROWER_WALK, THROWER_SWIPE, THROWER_CATCH, THROWER_THROW, THROWER_HURT,
+               THROWER_DEFEATED } thrower_mode;
+typedef enum { ICE_NONE, ICE_FALLING, ICE_HELD, ICE_FLYING } thrower_ice;
 
 #define THROWER_MAX_HEALTH      48
 #define THROWER_IDLE_FRAMES     45
@@ -22,6 +25,15 @@ typedef enum { THROWER_IDLE, THROWER_WALK, THROWER_SWIPE, THROWER_HURT, THROWER_
 #define THROWER_WALK_Y          0x80
 #define THROWER_REACH_X         FX(50)
 #define THROWER_REACH_Y         FX(8)
+#define THROWER_THROW_FRAMES    45
+
+#define ICE_DROP_HEIGHT         FX(160)
+#define ICE_FALL_SPEED          0x400
+#define ICE_CATCH_HEIGHT        FX(48)
+#define ICE_FLY_HEIGHT          FX(24)
+#define ICE_SPEED               0x300
+#define ICE_MARGIN              FX(64)    /* past the arena, the ball is gone */
+#define ICE_RELEASE_FRAME       20
 
 typedef struct {
     fx_t pos_x, pos_y;                  /* pos_y is depth on the floor */
@@ -29,6 +41,8 @@ typedef struct {
     uint16_t timer, swipe_wait;         /* timer: frames spent in the current mode */
     uint8_t mode, health, hits_taken, strike_back;
     int8_t facing;                      /* -1 left, +1 right */
+    fx_t ice_x, ice_y, ice_height, ice_vel_x;
+    uint8_t ice;                        /* thrower_ice */
 } boss_thrower;
 
 void thrower_init(boss_thrower *t, fx_t x, fx_t y);   /* IDLE, full health, facing -1, counters 0, arena INT32_MIN..MAX */
@@ -36,5 +50,7 @@ void thrower_set_arena(boss_thrower *t, fx_t min_x, fx_t max_x, fx_t min_y, fx_t
 void thrower_update(boss_thrower *t, fx_t target_x, fx_t target_y);   /* one frame */
 bool thrower_take_hit(boss_thrower *t, uint8_t damage);    /* false if ignored */
 bool thrower_swipe_live(const boss_thrower *t);
+bool thrower_ice_live(const boss_thrower *t);   /* FALLING or FLYING */
+void thrower_ice_struck(boss_thrower *t);       /* it hit a turtle: ICE_NONE; in CATCH also to IDLE */
 
 #endif /* TMNT_BOSS_THROWER_H */

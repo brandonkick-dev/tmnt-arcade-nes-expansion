@@ -40,8 +40,160 @@ static int test_idle_then_walk(void)
     CHECK(t.mode == THROWER_IDLE && t.facing == 1 && t.pos_x == HOME_X);
     run(&t, 1, FAR_X, HOME_Y);
     CHECK(t.mode == THROWER_WALK && t.timer == 0);
-    run(&t, THROWER_WALK_FRAMES, HOME_X + FX(1000), HOME_Y);
-    CHECK(t.mode == THROWER_IDLE && t.timer == 0);
+    return 0;
+}
+
+/* A far target on his row: idle, a walk, and the ball starts to fall */
+static boss_thrower catching(void)
+{
+    boss_thrower t = at_home();
+
+    run(&t, THROWER_IDLE_FRAMES + THROWER_WALK_FRAMES, HOME_X + FX(1000), HOME_Y);
+    return t;
+}
+
+static int test_catch_after_walk(void)
+{
+    boss_thrower t = at_home();
+
+    run(&t, THROWER_IDLE_FRAMES + THROWER_WALK_FRAMES - 1, HOME_X + FX(1000), HOME_Y);
+    CHECK(t.mode == THROWER_WALK && t.ice == ICE_NONE && !thrower_ice_live(&t));
+    run(&t, 1, HOME_X + FX(1000), HOME_Y);
+    CHECK(t.mode == THROWER_CATCH && t.timer == 0);
+    CHECK(t.ice == ICE_FALLING && t.ice_height == ICE_DROP_HEIGHT && thrower_ice_live(&t));
+    return 0;
+}
+
+static int test_ice_falls_on_him(void)
+{
+    boss_thrower t = catching();
+    const fx_t x = t.pos_x;
+
+    while (t.mode == THROWER_CATCH) {
+        CHECK(t.ice_x == t.pos_x && t.ice_y == t.pos_y && t.pos_x == x && t.pos_y == HOME_Y);
+        run(&t, 1, HOME_X - FX(300), HOME_Y + FX(30));    /* (the target moves; he does not) */
+    }
+    CHECK(t.ice_x == x && t.ice_y == HOME_Y);
+    return 0;
+}
+
+static int test_catch_then_throw(void)
+{
+    boss_thrower t = catching();
+
+    for (unsigned frame = 1; frame < 28; frame++) {
+        run(&t, 1, HOME_X + FX(1000), HOME_Y);
+        CHECK(t.mode == THROWER_CATCH && t.ice == ICE_FALLING);
+        CHECK(t.ice_height == ICE_DROP_HEIGHT - (fx_t)(frame * ICE_FALL_SPEED));
+    }
+    run(&t, 1, HOME_X + FX(1000), HOME_Y);
+    CHECK(t.mode == THROWER_THROW && t.timer == 0);
+    CHECK(t.ice == ICE_HELD && t.ice_height == ICE_CATCH_HEIGHT && !thrower_ice_live(&t));
+    return 0;
+}
+
+static int test_release(void)
+{
+    static const fx_t targets[] = { HOME_X - FX(300), HOME_X + FX(1000) };
+
+    for (unsigned i = 0; i < 2; i++) {
+        boss_thrower t = catching();
+        const int way = targets[i] > t.pos_x ? 1 : -1;
+        const fx_t x = t.pos_x;
+
+        run(&t, 28, targets[i], HOME_Y);
+        CHECK(t.mode == THROWER_THROW && t.facing == way);
+        run(&t, ICE_RELEASE_FRAME - 1, targets[i], HOME_Y);
+        CHECK(t.ice == ICE_HELD);
+        run(&t, 1, targets[i], HOME_Y);
+        CHECK(t.ice == ICE_FLYING && t.ice_x == x && t.ice_height == ICE_FLY_HEIGHT && thrower_ice_live(&t));
+        run(&t, 1, targets[i], HOME_Y);
+        CHECK(t.ice_x == x + way * ICE_SPEED && t.ice_y == HOME_Y);
+        run(&t, THROWER_THROW_FRAMES - ICE_RELEASE_FRAME - 2, targets[i], HOME_Y);
+        CHECK(t.mode == THROWER_THROW);
+        run(&t, 1, targets[i], HOME_Y);
+        CHECK(t.mode == THROWER_IDLE && t.ice == ICE_FLYING);
+    }
+    return 0;
+}
+
+static int test_no_hit_while_throwing(void)
+{
+    boss_thrower t = catching();
+
+    run(&t, 28, HOME_X + FX(1000), HOME_Y);
+    CHECK(t.mode == THROWER_THROW);
+    CHECK(!thrower_take_hit(&t, 2));
+    CHECK(t.health == THROWER_MAX_HEALTH && t.mode == THROWER_THROW && t.ice == ICE_HELD);
+    return 0;
+}
+
+static int test_hit_while_catching_loses_ice(void)
+{
+    boss_thrower t = catching();
+
+    CHECK(thrower_take_hit(&t, 2));
+    CHECK(t.mode == THROWER_HURT && t.ice == ICE_NONE && t.health == THROWER_MAX_HEALTH - 2);
+    return 0;
+}
+
+/* A ball in flight to the right, and him idle again */
+static boss_thrower thrown(void)
+{
+    boss_thrower t = catching();
+
+    run(&t, 28 + THROWER_THROW_FRAMES, HOME_X + FX(1000), HOME_Y);
+    return t;
+}
+
+static int test_ice_leaves_arena(void)
+{
+    for (int way = -1; way <= 1; way += 2) {
+        boss_thrower t = at_home();
+        const fx_t edge = HOME_X + way * (FX(100) + ICE_MARGIN);
+
+        thrower_set_arena(&t, HOME_X - FX(100), HOME_X + FX(100), FX(0), FX(100));
+        t.ice = ICE_FLYING;
+        t.ice_x = edge - way * ICE_SPEED;
+        t.ice_vel_x = way * ICE_SPEED;
+        run(&t, 1, HOME_X + FX(60), HOME_Y);
+        CHECK(t.ice == ICE_FLYING && t.ice_x == edge);    /* at the margin's end it is still there */
+        run(&t, 1, HOME_X + FX(60), HOME_Y);
+        CHECK(t.ice == ICE_NONE && !thrower_ice_live(&t));
+    }
+    return 0;
+}
+
+static int test_ice_struck(void)
+{
+    boss_thrower t = catching();
+
+    run(&t, 5, HOME_X + FX(1000), HOME_Y);
+    thrower_ice_struck(&t);                      /* falling: he is left with nothing to catch */
+    CHECK(t.ice == ICE_NONE && t.mode == THROWER_IDLE && t.timer == 0);
+
+    t = thrown();
+    CHECK(t.mode == THROWER_IDLE && t.ice == ICE_FLYING);
+    run(&t, 3, HOME_X + FX(1000), HOME_Y);
+    thrower_ice_struck(&t);                      /* flying: only the ball is gone */
+    CHECK(t.ice == ICE_NONE && t.mode == THROWER_IDLE && t.timer == 3);
+
+    t = thrown();                                /* and no ball outlives him */
+    CHECK(thrower_take_hit(&t, THROWER_MAX_HEALTH));
+    CHECK(t.mode == THROWER_DEFEATED && t.ice == ICE_NONE);
+    return 0;
+}
+
+static int test_no_second_ball_while_flying(void)
+{
+    boss_thrower t = at_home();
+
+    t.ice = ICE_FLYING;                          /* (held still, so that it stays) */
+    run(&t, THROWER_IDLE_FRAMES + THROWER_WALK_FRAMES + 50, HOME_X + FX(1000), HOME_Y);
+    CHECK(t.mode == THROWER_WALK && t.ice == ICE_FLYING);
+    thrower_ice_struck(&t);
+    run(&t, 1, HOME_X + FX(1000), HOME_Y);
+    CHECK(t.mode == THROWER_CATCH && t.ice == ICE_FALLING);
     return 0;
 }
 
@@ -166,5 +318,14 @@ int main(void)
     CHECK(test_hurt_ignores_hit() == 0);
     CHECK(test_strikes_back_after_three() == 0);
     CHECK(test_defeated() == 0);
+    CHECK(test_catch_after_walk() == 0);
+    CHECK(test_ice_falls_on_him() == 0);
+    CHECK(test_catch_then_throw() == 0);
+    CHECK(test_release() == 0);
+    CHECK(test_no_hit_while_throwing() == 0);
+    CHECK(test_hit_while_catching_loses_ice() == 0);
+    CHECK(test_ice_leaves_arena() == 0);
+    CHECK(test_ice_struck() == 0);
+    CHECK(test_no_second_ball_while_flying() == 0);
     return 0;
 }
