@@ -27,6 +27,7 @@
 #define DRILL_BOSS_KIND         0x11u    /* Rocksteady, out of area 1's drill (start_rocksteady) */
 #define DRILL_NO_STEP           5u       /* a drill_arrival_step run_drill_arrival does nothing on */
 #define BOSS_MUSIC              0x64u    /* as the game starts it for its own */
+#define END_ROOM_CAMERA         0xA000u  /* layer B's x at the apartment's end (where its drill starts) */
 
 static uint32_t origin;               /* layer B's x as the area starts: the stage's camera 0 */
 static bool list_skip_pending;        /* one area: it has started and its spawn list is not yet set aside */
@@ -34,7 +35,7 @@ static uint32_t soldier_record;       /* the spawn list's first Foot soldier's r
 static uint32_t tracked[WAVE_MAX];    /* the object slots of the wave's enemies that are alive */
 static int tracked_count;
 static int pending_spawns;            /* the wave's enemies not yet put in (no free object slot) */
-static bool drill_boss_taken;         /* the end room: the drill let its boss in and ours has his place */
+static bool boss_in;                  /* the end room: our boss has come in (the drill's taken out, or no drill) */
 
 /* The custom stage is on and its play is running (custom_boss.c draws Tora only then) */
 bool custom_glue_active(void)
@@ -68,9 +69,12 @@ void custom_glue_area_start(void)
 	}
 	tracked_count = 0;
 	pending_spawns = 0;
-	drill_boss_taken = false;
+	boss_in = false;
 	custom_boss_reset();
 	custom_art_load();    /* (put back where custom_stage_stop is called) */
+	/* no drill: its step is one the game does nothing on, and drill_arrival stays 0, so the area is never beaten */
+	if (!ops->drill && stage != custom_stage_current()->host_stage)
+		drill_arrival_step = DRILL_NO_STEP;
 	if (ops->area_start != NULL)
 		ops->area_start();
 }
@@ -78,7 +82,7 @@ void custom_glue_area_start(void)
 /* The spawn list's enemies are not the stage's: the list's first Foot soldier's record is kept as the waves' pattern and
    its next record moved to its end, so the game's own spawn_enemies puts in none. Over two areas, before every one of
    the game's: an area's list is set, and first read, before start_area_layers says the area has started (so a stage
-   of one area, set aside once after that, has the list's first enemies still: the Dojo's, until it has two) */
+   of one area, set aside once after that, would have the list's first enemies still; neither stage is one now) */
 static void set_spawn_list_aside(void)
 {
 	uint32_t record = spawn_next, soldier = 0;
@@ -142,7 +146,15 @@ static void count_defeated(const custom_stage_ops *ops)
 	}
 }
 
-/* The end room of a stage with a boss: the game's drill arrives and lets Rocksteady in (update_area_layers), who is taken
+static void start_boss(void)
+{
+	boss_in = true;
+	music = BOSS_MUSIC;
+	queue_sound(BOSS_MUSIC);
+}
+
+/* The end room of a stage with a boss. With no drill, ours is ready once the screen is at the room's end. With it, the
+   game's drill arrives and lets Rocksteady in (update_area_layers), who is taken
    out before he first runs (run_objects, which this is inside), so he counts as no enemy and starts no music; ours takes
    his place. The area is held open from then, the drill said to be still arriving: the game would take it for beaten
    as the drill ends, ours being no enemy of its. The stage ends from the boss's own defeat (custom_boss_leave) */
@@ -150,6 +162,13 @@ static void end_room(const custom_stage_ops *ops)
 {
 	if (ops->boss == NULL)
 		return;
+	if (!ops->drill)
+	{
+		if (!boss_in && LAYER(LAYER_B)->x >= END_ROOM_CAMERA)
+			start_boss();
+		custom_boss_update(boss_in);
+		return;
+	}
 	for (uint32_t slot = TURTLE_OBJECTS; slot < OBJECT_SLOTS; slot++)
 	{
 		const uint32_t object = OBJECT_ADDRESS(slot);
@@ -157,17 +176,15 @@ static void end_room(const custom_stage_ops *ops)
 		if ((OBJECT(object)->flags & 1u) != 0u && OBJECT(object)->kind == DRILL_BOSS_KIND && OBJECT(object)->routine == 0u)
 		{
 			OBJECT(object)->flags = 0u;
-			drill_boss_taken = true;
-			music = BOSS_MUSIC;
-			queue_sound(BOSS_MUSIC);
+			start_boss();
 		}
 	}
-	if (drill_boss_taken && drill_arrival < 0)
+	if (boss_in && drill_arrival < 0)
 	{
 		drill_arrival = 1;
 		drill_arrival_step = DRILL_NO_STEP;
 	}
-	custom_boss_update(drill_boss_taken);
+	custom_boss_update(boss_in);
 }
 
 /* spawn_enemies, before the game's: the waves. The camera is how far layer B has scrolled; reaching a wave's trigger

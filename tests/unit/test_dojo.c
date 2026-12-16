@@ -57,10 +57,10 @@ int main(void) {
         }
         /* Camera should have moved and will be somewhere before clamping */
 
-        /* Test clamp: start just past registry_max (now FX(960)) and move forward */
-        dojo_state s2 = { .camera_x = FX(970), .next_wave = 3, .enemies_alive = 0 };
+        /* Test clamp: start past the triggers, near registry_max (FX(1056)) and move forward */
+        dojo_state s2 = { .camera_x = FX(1050), .next_wave = 3, .enemies_alive = 0 };
         assert(dojo_step(&s2, FX(10)) == DOJO_NO_WAVE);
-        assert(s2.camera_x <= FX(960));   /* clamp to registry max */
+        assert(s2.camera_x == FX(1056));   /* clamp to registry max */
         printf("  test_dojo_step_camera_clamp: PASSED\n");
     }
 
@@ -71,7 +71,7 @@ int main(void) {
         assert(s.enemies_alive == 2);
         s.camera_x = FX(801); /* Past all wave triggers */
         fx_t limit = dojo_camera_limit(&s);
-        assert(limit <= FX(960)); /* DOJO's camera_max_x */
+        assert(limit <= FX(1056)); /* DOJO's camera_max_x */
         printf("  test_dojo_enemy_defeated: PASSED\n");
     }
 
@@ -137,7 +137,7 @@ int main(void) {
     {
         dojo_state s = { .camera_x = FX(800), .next_wave = 3, .enemies_alive = 0 };
         fx_t limit = dojo_camera_limit(&s);
-        assert(limit == FX(960));  /* DOJO's camera_max_x from stage_registry */
+        assert(limit == FX(1056));  /* DOJO's camera_max_x from stage_registry */
         printf("  test_dojo_camera_limit_registry_max: PASSED\n");
     }
 

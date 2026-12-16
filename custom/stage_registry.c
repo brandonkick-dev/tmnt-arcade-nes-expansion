@@ -12,11 +12,11 @@ static const custom_stage_def stages[] = {
     },
     {
         CUSTOM_STAGE_DOJO,
-        8,                          /* borrows stage 8 (technodrome) */
-        FX(0),  FX(960),
+        0,                          /* borrows stage 0 (the burning building's corridor) */
+        FX(0),  FX(1056),           /* the corridor's travel: layer B from 32 to 1088 */
         FX(24), FX(104),
         "HIGH-TECH DOJO",
-        8                           /* one area: the host again */
+        1                           /* its end room: stage 1 (the apartment) */
     },
 };
 

@@ -3,13 +3,13 @@
 
     check_stage.py HEADLESS ASSETS SOURCE_DIR WORK_DIR
 
-0c. Shogun: stances, arena, drawn, his charge and slash hurt an idle turtle; he is beaten (one and two players) and the
-   game ends on the menu (Tasks 3.13-3.14).
+0. HIGH-TECH DOJO from the menu (the last item) is custom stage 102 over areas 0 and 1 (Bolt 04 Task 4.11): as the Snow
+   stage below, with its own waves at 160, 480 and 800 (4, 5 and 6 enemies) and no drill in the apartment. After a quit
+   the level select has its own area back.
 
-0b. The Dojo's three waves hold and release the camera, which stops at 960 (WIDE 0 and 3).
-
-0. HIGH-TECH DOJO from the menu (the last item) starts custom stage 102 in area 8; after a quit the level select has its
-   own area back (Bolt 03 Task 3.10).
+0b. Shogun walks in from the right of the apartment, takes no hits until he is in, and then: stances, arena, drawn, his
+   charge and slash hurt an idle turtle; he is beaten (the committed tests/console/dojo.txt and dojo_play.txt, run twice
+   with identical hashes, and two players) and the game ends on the menu.
 
 1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last) is custom stage 101 over areas 0 and 1 (Bolt 04
    Task 4.9): no intro or title card, no fire, no April, no cries, no missiles, nothing from the areas' spawn lists; its
@@ -46,18 +46,14 @@ import numpy as np
 SKIP = 77
 BALLOON_RGB = (123, 123, 214)    # a speech balloon's fill (the game's)
 PARK_TRIGGERS = {1: 256, 2: 576, 3: 896}    # the Snow stage's waves' cameras
-DOJO_PEN = 7365             # dojo_art_palette[1], the wall's light grey (BGR555: red in the low bits)
 SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB 255, 255, 206)
-PANEL_BRIGHT_RGB = (255, 99, 0)    # console/custom_stages.c PANEL_BRIGHT 0x019F
-PANEL_DIM_RGB = (74, 0, 0)         # PANEL_DIM 0x0009
+PARK_TRIGGERS = {1: 256, 2: 576, 3: 896}    # the Snow stage's waves' cameras
+DOJO_TRIGGERS = {1: 160, 2: 480, 3: 800}
 
 # the frames dumped, where both a run and its check need them
-PANEL_DUMPS = list(range(2200, 2330, 8))
-WAVE_DUMPS = list(range(1500, 9001, 500))
-SHOGUN_DUMPS = list(range(8500, 10501, 40))
-PAIR_DEFEAT = list(range(10100, 10451, 50))
-PAIR_LAST = list(range(10480, 10581, 10))
-# the Snow stage's two parts: its start (the turtles' cry), its walk, and the apartment's start (April's cry)
+DOJO_LATER = [7250, 7400, 7550, 7700]    # (the Dojo's waves are bigger: in WIDE its apartment comes later)
+SHOGUN_DUMPS = list(range(6820, 6900, 10)) + list(range(6900, 9301, 50))    # (64 dumps a run at most)
+# a stage's two parts: its start (the turtles' cry), its walk, and the apartment's start (April's cry)
 CORRIDOR_DUMPS = sorted({860, 880, 900, 920, 950, 1000} | set(range(1050, 7101, 150)) | set(range(6780, 7000, 30)))
 FRESH_FRAME = 3900     # area 0 in play with its cry and fire, in fresh_first.actions' run
 QUIT_FRAME = 9400      # the same moment after the stage and a quit, in corridor.actions' run
@@ -100,10 +96,10 @@ def write_scripts(work):
     corridor = alone + every_30(1400, 7000, 1) + ["7000 release right1\n"]    # (into the apartment, then still)
     scripts = {
         "corridor": corridor,
-        "walk": alone + every_30(1400, 9001, 1),    # (the Dojo's waves and panels)
         "idle": alone + every_30(1400, 7500, 1),    # (attacks only until the drill is landing)
-        "idle_dojo": alone + every_30(1400, 8450, 1),    # (attacks only until the Dojo's waves are beaten)
-        "pair_dojo": pair + every_30(1400, 10440, 2),
+        "corridor_dojo": alone + every_30(1400, 7600, 1) + ["7600 release right1\n"],
+        "idle_dojo": alone + every_30(1400, 6750, 1),    # (attacks only until Shogun is about to come in)
+        "pair_dojo": pair + every_30(1400, 9181, 2),    # (to just before the menu)
         "two": pair + every_30(1400, 9501, 2),    # (to just before the menu)
     }
     os.makedirs(work, exist_ok=True)
@@ -134,19 +130,15 @@ def start_runs(pool, headless, assets, source, work):
     play("fight", "console/snow_park.txt", 9800, [8000, 9400, 9750], snow_play, True)
     play("fight2", "console/snow_park.txt", 9800, [8000], snow_play, True)
     play("idle", "custom/stage.actions", 9410, [9400], made["idle"])
-    play("dojo_fight", "console/dojo.txt", 9800, [9000, 9750], dojo_play, True)
-    play("dojo_fight2", "console/dojo.txt", 9800, [9000], dojo_play, True)
-    play("pair_dojo", "custom/dojo.actions", 10590, [10000] + PAIR_DEFEAT + PAIR_LAST, made["pair_dojo"])
-    play("shogun", "custom/dojo.actions", 10510, SHOGUN_DUMPS, made["idle_dojo"])
-    for wide in (0, 3):
-        play(f"dojo_waves{wide}", "custom/dojo.actions", 9010, WAVE_DUMPS, made["walk"], wide=wide)
+    play("dojo_fight", "console/dojo.txt", 9800, [7500, 8500, 8900], dojo_play, True)
+    play("dojo_fight2", "console/dojo.txt", 9800, [7500], dojo_play, True)
+    play("pair_dojo", "custom/dojo.actions", 9610, [8600, 9600], made["pair_dojo"])
+    play("shogun", "custom/dojo.actions", SHOGUN_DUMPS[-1] + 10, SHOGUN_DUMPS, made["idle_dojo"])
+    for wide, name in ((None, "dojo_corridor"), (3, "dojo_corridor_wide")):
+        play(name, "custom/dojo.actions", 7710, CORRIDOR_DUMPS + DOJO_LATER, made["corridor_dojo"], wide=wide)
     play("after", "custom/after_stage.actions", 3350, [3300])
     play("fresh", "custom/fresh.actions", 3350, [3300])
-    play("host_after", "custom/dojo_after_host.actions", 3350, [3300])
-    play("host_fresh", "custom/fresh_host.actions", 3350, [3300])
     play("dojo_after", "custom/dojo_after.actions", 3350, [3300])
-    play("dojo_panels", "custom/dojo.actions", 2340, [1500] + PANEL_DUMPS, made["walk"])
-    play("dojo", "custom/dojo.actions", 1100, [1000])
     return runs
 
 
@@ -171,18 +163,21 @@ def check(runs, work):
     def balloon(picture):
         return int((picture == np.array(BALLOON_RGB)).all(axis=2).sum())
 
-    # the stage's two parts, in WIDE 0 and 3
-    park = re.compile(r"area (\d+), .*park wave (\d) alive (\d+) camera (\d+) scene (\d+) strays (\d+) cried (\d+) idle (\d+) drill (-?\d+) screen (\d+)")
-    for run_name, wide in (("corridor", 0), ("corridor_wide", 3)):
+    # each stage's two parts, in WIDE 0 and 3
+    park = re.compile(r"area (\d+), .*(?:park|dojo) wave (\d) alive (\d+) camera (\d+) scene (\d+) strays (\d+) cried (\d+) idle (\d+) drill (-?\d+) screen (\d+)")
+    for run_name, wide, name, custom_id, triggers in (("corridor", 0, "Snow stage", 101, PARK_TRIGGERS),
+                                                      ("corridor_wide", 3, "Snow stage", 101, PARK_TRIGGERS),
+                                                      ("dojo_corridor", 0, "Dojo", 102, DOJO_TRIGGERS),
+                                                      ("dojo_corridor_wide", 3, "Dojo", 102, DOJO_TRIGGERS)):
         seen, pictures = runs[run_name].result()
-        where = f"the Snow stage in WIDE {wide}"
-        if "custom stage 101" not in seen.get(1000, "") or "area 0" not in seen.get(1000, ""):
-            failures.append(f"{where}: the menu's SNOWY CENTRAL PARK did not start custom stage 101 in area 0: " + seen.get(1000, "?"))
+        where = f"the {name} in WIDE {wide}"
+        if f"custom stage {custom_id}" not in seen.get(1000, "") or "area 0" not in seen.get(1000, ""):
+            failures.append(f"{where}: the menu did not start custom stage {custom_id} in area 0: " + seen.get(1000, "?"))
         held, apartment, problems = set(), 0, []
-        for frame in CORRIDOR_DUMPS:
+        for frame in CORRIDOR_DUMPS + (DOJO_LATER if custom_id == 102 else []):
             found = park.search(seen.get(frame, ""))
             if not found:
-                problems.append(f"frame {frame}: no park text: " + seen.get(frame, "?"))
+                problems.append(f"frame {frame}: no stage text: " + seen.get(frame, "?"))
                 continue
             area, wave, alive, camera, scene, strays, cried, idle, drill, screen = (int(n) for n in found.groups())
             if scene == 3 or (frame == 1000 and scene != 4):
@@ -192,12 +187,14 @@ def check(runs, work):
             # (the game's own scroll, layer B's x: the corridor ends at 1088, the apartment at 160, where it stops)
             if scene == 4 and screen > (1088 if area == 0 else 160):    # (scene 5 is the walk between them)
                 problems.append(f"frame {frame}, area {area}: the screen scrolled past the area's end: {screen}")
+            if custom_id == 102 and scene == 4 and drill != 0:
+                problems.append(f"frame {frame}: a drill in the Dojo: {drill}")
             if scene == 4 and area == 1 and drill != 0 and screen != 160:
                 problems.append(f"frame {frame}: the drill began with the screen at {screen}, not the apartment's end")
             if alive > 0:
                 held.add(wave)
-                if camera != PARK_TRIGGERS[wave]:
-                    problems.append(f"frame {frame}: wave {wave} alive but the camera not held at {PARK_TRIGGERS[wave]}: {camera}")
+                if camera != triggers[wave]:
+                    problems.append(f"frame {frame}: wave {wave} alive but the camera not held at {triggers[wave]}: {camera}")
             # (no April and nothing from the lists: seen before the first wave and in the apartment before the drill, when
             # no beaten enemy's pieces and none of the drill's are about)
             if ((area == 0 and wave == 0) or (area == 1 and drill == 0)) and strays != 0:
@@ -241,124 +238,12 @@ def check(runs, work):
     if np.abs(shown[3300][wall] - normal[3300][wall]).max() != 0:
         failures.append("area 2 after the stage is not the street's picture: the stage's art or map was left behind")
 
-    # the Dojo's own map and palette (the wall's light grey, packed pen 1, covers much of the screen), its panels flashing
-    # (the lit colour bright at some frames of the 120 frame cycle and dim at others: dumps every 8 frames while the camera
-    # is held at 160, the strip on screen) and the turtle hurt by a live panel; the host's own picture after the stage
-    wall_pen = tuple(int(((DOJO_PEN >> shift) & 31) << 3 | ((DOJO_PEN >> shift) & 31) >> 2) for shift in (0, 5, 10))
-    dumps = PANEL_DUMPS
-    panels, seen = runs["dojo_panels"].result()
-    own = int((seen[1500] == np.array(wall_pen)).all(axis=2).sum())
-    if own < 3000:
-        failures.append(f"the Dojo's map is not drawn in its own palette ({own} pixels of {wall_pen})")
-    lit = {"bright": 0, "dim": 0}
-    for frame in dumps:
-        for name, pen in (("bright", PANEL_BRIGHT_RGB), ("dim", PANEL_DIM_RGB)):
-            if int((seen[frame] == np.array(pen)).all(axis=2).sum()) >= 100:
-                lit[name] += 1
-    if lit["bright"] < 3 or lit["dim"] < 3:
-        failures.append(f"the Dojo's panels do not flash: bright in {lit['bright']} of {len(dumps)} dumps, dim in {lit['dim']}")
-    hurt = re.search(r"hazard hits (\d+)", panels.get(dumps[-1], ""))
-    if not hurt or int(hurt.group(1)) < 1:
-        failures.append("no turtle was hurt by a live panel: " + panels.get(dumps[-1], "?"))
-    upper = (slice(40, 88), slice(0, 300))
-    host_after, host_shown = runs["host_after"].result()
-    host_fresh, host_normal = runs["host_fresh"].result()
-    for name, text in (("after the Dojo", host_after.get(3300, "")), ("fresh", host_fresh.get(3300, ""))):
-        if "area 8" not in text or "custom stage" in text:
-            failures.append(f"{name}: not area 8, or the custom stage is still on: {text}")
-    if np.abs(host_shown[3300][upper] - host_normal[3300][upper]).max() != 0:    # (the wall above the enemies, who differ with the difficulty)
-        failures.append("area 8 after the Dojo is not the stock picture: its art or map was left behind")
-
-    # HIGH-TECH DOJO from the menu (the last line): custom stage 102 on the Technodrome's area 8; after a quit, the level
-    # select's area is given back (two RIGHTs from the first area: area 2, the street, as fresh) and no stage is on
-    dojo, _ = runs["dojo"].result()
-    if "custom stage 102" not in dojo.get(1000, "") or "area 8" not in dojo.get(1000, ""):
-        failures.append("the menu's HIGH-TECH DOJO did not start custom stage 102 in area 8: " + dojo.get(1000, "?"))
+    # after a quit from HIGH-TECH DOJO, the level select's area is given back (two RIGHTs from the first area: area 2, the street, as fresh) and no stage is on
     gone, shown_dojo = runs["dojo_after"].result()
     if "area 2" not in gone.get(3300, "") or "custom stage" in gone.get(3300, ""):
         failures.append("after the Dojo and a quit: not area 2 with no stage on: " + gone.get(3300, "?"))
     if np.abs(shown_dojo[3300][wall] - normal[3300][wall]).max() != 0:
         failures.append("area 2 after the Dojo is not the street's picture")
-
-    # the Dojo's waves and scroll lock, a turtle that walks right and attacks (the Snow Park's script), in WIDE 0 and 3:
-    # wave 1 (4 Foot soldiers) holds the camera at 160, wave 3 at 800, and after it the camera stops at 960 (the Technodrome's
-    # lift, from 1024, never runs); the camera never passes 960
-    trigger = {1: 160, 2: 480, 3: 800}
-    for wide in (0, 3):
-        every = WAVE_DUMPS
-        waves, _ = runs[f"dojo_waves{wide}"].result()
-        for frame in every:
-            found = re.search(r"dojo wave (\d) alive (\d+) camera (\d+) clock", waves.get(frame, ""))
-            if not found:
-                failures.append(f"Dojo waves in WIDE {wide}, frame {frame}: no dojo text: " + waves.get(frame, "?"))
-                continue
-            wave, alive, camera = (int(n) for n in found.groups())
-            if camera > 960:
-                failures.append(f"Dojo in WIDE {wide}, frame {frame}: the camera passed 960: {camera}")
-            if alive > 0 and camera != trigger[wave]:
-                failures.append(f"Dojo in WIDE {wide}, frame {frame}: wave {wave} alive but the camera not held at {trigger[wave]}: {camera}")
-        if wide == 0 and not any(re.search(r"dojo wave 3 alive 0 camera 960 clock", waves.get(frame, "")) for frame in every):
-            failures.append("Dojo in WIDE 0: never seen with all waves beaten and the camera at 960 by frame 9000")
-        if wide == 3 and not any(re.search(r"dojo wave [23] ", waves.get(frame, "")) for frame in every):
-            failures.append("Dojo in WIDE 3: fewer than two waves started by frame 9000")
-        if not any(re.search(r"dojo wave 1 alive [1-4] camera 160", waves.get(frame, "")) for frame in every):
-            failures.append(f"Dojo in WIDE {wide}: wave 1 never seen holding the camera at 160")
-
-    # Shogun against an idle turtle (attacks only until his waves are beaten, about frame 8450, then none): once the waves are
-    # beaten he comes in, with his hit points, his stances go round idle, walk, charge, slash (the text's stance 0-3), always
-    # inside the arena (turtle screen x 128 to 384) and drawn (his art's pen 8, the eyes' light yellow, is on the screen), and
-    # his charge and his slash each hurt the turtle at least once
-    seen_stances, drawn, outside = set(), 0, []
-    frames = SHOGUN_DUMPS
-    boss, pics = runs["shogun"].result()
-    mask = tuple(((SHOGUN_PEN >> shift) & 31) << 3 | ((SHOGUN_PEN >> shift) & 31) >> 2 for shift in (0, 5, 10))
-    for frame in frames:
-        found = re.search(r"shogun hit points (\d+) stance (\d) x (-?\d+)", boss.get(frame, ""))
-        if not found:
-            continue
-        seen_stances.add(int(found.group(2)))
-        if not 128 <= int(found.group(3)) <= 384:
-            outside.append((frame, found.group(3)))
-        if int((pics[frame] == np.array(mask)).all(axis=2).sum()) >= 20:
-            drawn += 1
-    if not {0, 1, 2, 3} <= seen_stances:
-        failures.append(f"Shogun's stances seen by frame 10500: {sorted(seen_stances)}, expected idle, walk, charge, slash")
-    if outside:
-        failures.append(f"Shogun left the arena: {outside[:3]}")
-    if drawn < 10:
-        failures.append(f"Shogun is drawn in only {drawn} of {len(frames)} dumps")
-    found = re.search(r"shogun hit points (\d+) stance \d x -?\d+, hurt by charge (\d+) slash (\d+)", boss.get(10500, ""))
-    if not found or int(found.group(1)) > 56 or int(found.group(2)) < 1 or int(found.group(3)) < 1:
-        failures.append("Shogun against an idle turtle by frame 10500: a charge and a slash that hurt: "
-                        + boss.get(10500, "?"))
-
-    # the Dojo as committed (tests/console/dojo.txt and dojo_play.txt: the menu to Shogun's defeat), run twice: the same
-    # hashes; the turtle's attacks take his hit points down (frame 9000), the game ends on the menu with the stage off
-    one, _ = runs["dojo_fight"].result()
-    runs["dojo_fight2"].result()
-    for kind in ("state", "video"):
-        with open(os.path.join(work, "dojo_fight", kind + ".hashes"), "rb") as first, \
-                open(os.path.join(work, "dojo_fight2", kind + ".hashes"), "rb") as second:
-            if first.read() != second.read():
-                failures.append(f"the Dojo fight: two runs of the same script have different {kind} hashes")
-    found = re.search(r"shogun hit points (\d+)", one.get(9000, ""))
-    if "custom stage 102" not in one.get(9000, "") or not found or int(found.group(1)) >= 56:
-        failures.append("the Dojo fight: Shogun not in, or not hurt, at frame 9000: " + one.get(9000, "?"))
-    if "page menu" not in one.get(9750, "") or "custom stage" in one.get(9750, ""):
-        failures.append("the Dojo fight: Shogun's defeat did not end the game on the menu with the stage off: " + one.get(9750, "?"))
-
-    # two players (the second joins in the turtle choice): both walk right and attack, Shogun comes in, is beaten by about
-    # frame 10450 and the game ends on the menu (the menu about 10500)
-    last = PAIR_LAST
-    defeat = PAIR_DEFEAT
-    duo, _ = runs["pair_dojo"].result()
-    found = re.search(r"shogun hit points (\d+)", duo.get(10000, ""))
-    if "slots 0 1" not in duo.get(10000, "").replace("slots 1 0", "slots 0 1") or not found or int(found.group(1)) >= 56:
-        failures.append("two players: not both in the Dojo, or Shogun not hurt, at frame 10000: " + duo.get(10000, "?"))
-    if not any("stance 5" in duo.get(frame, "") or "page menu" in duo.get(frame, "") for frame in defeat + last):
-        failures.append("two players: Shogun not defeated between frames 10100 and 10580")
-    if not any("page menu" in duo.get(frame, "") and "custom stage" not in duo.get(frame, "") for frame in last):
-        failures.append("two players: the game did not end on the menu with the stage off after Shogun")
 
     # Tora, out of the drill: in the apartment, the area held (the drill said to be arriving still), his music on and none
     # of the game's objects there (Rocksteady taken out, the drill's pod gone)
@@ -376,7 +261,70 @@ def check(runs, work):
 
     def on_menu(where, text):
         if "page menu" not in text or "custom stage" in text:
-            failures.append(f"{where}: Tora's defeat did not end the game on the menu with the stage off: {text or '?'}")
+            failures.append(f"{where}: the boss's defeat did not end the game on the menu with the stage off: {text or '?'}")
+
+    # Shogun, walking in from the right of the apartment (no drill): first seen past the screen's right edge (turtle screen
+    # x 384 and up), coming left, unhurt until he is in; then against an idle turtle his stances go round idle, walk, charge,
+    # slash (0-3), always inside the arena (128 to 384) and drawn (his art's pen 8, the eyes' light yellow), and his charge
+    # and his slash each hurt the turtle at least once
+    shogun = re.compile(r"shogun hit points (\d+) stance (\d) x (-?\d+), hurt by charge (\d+) slash (\d+)")
+    boss, pics = runs["shogun"].result()
+    mask = tuple(((SHOGUN_PEN >> shift) & 31) << 3 | ((SHOGUN_PEN >> shift) & 31) >> 2 for shift in (0, 5, 10))
+    seen_stances, drawn, path, outside, last = set(), 0, [], [], None
+    for frame in SHOGUN_DUMPS:
+        found = shogun.search(boss.get(frame, ""))
+        if not found:
+            continue
+        health, stance, x = (int(found.group(n)) for n in (1, 2, 3))
+        last = found
+        path.append(x)
+        if x > 384 and health != 56:
+            failures.append(f"Shogun was hurt before he was in, frame {frame}: {health} at {x}")
+        if x <= 384:
+            seen_stances.add(stance)
+            if x < 128:
+                outside.append((frame, x))
+        if int((pics[frame] == np.array(mask)).all(axis=2).sum()) >= 20:
+            drawn += 1
+    in_at = next((n for n, x in enumerate(path) if x <= 384), len(path))
+    if in_at == 0 or in_at == len(path) or path[:in_at] != sorted(path[:in_at], reverse=True) or max(path[in_at:]) > 384:
+        failures.append(f"Shogun did not walk in from the right and stay in: x {path[:10]}")
+    text = boss.get(SHOGUN_DUMPS[-1], "")
+    if "custom stage 102" not in text or "area 1" not in text or "strays 0" not in text or "drill 0 " not in text \
+            or f"music {BOSS_MUSIC}" not in text:
+        failures.append("the Dojo's apartment with Shogun in: not Shogun alone, no drill, the boss music: " + text)
+    if not {0, 1, 2, 3} <= seen_stances:
+        failures.append(f"Shogun's stances seen: {sorted(seen_stances)}, expected idle, walk, charge, slash")
+    if outside:
+        failures.append(f"Shogun left the arena: {outside[:3]}")
+    if drawn < 10:
+        failures.append(f"Shogun is drawn in only {drawn} of {len(SHOGUN_DUMPS)} dumps")
+    if not last or int(last.group(4)) < 1 or int(last.group(5)) < 1:
+        failures.append("Shogun against an idle turtle: a charge and a slash that hurt: " + text)
+
+    # the Dojo as committed (tests/console/dojo.txt and dojo_play.txt), twice: the same hashes; Shogun is in and hurt, and
+    # his defeat ends the game on the menu
+    def shogun_hurt(where, text):
+        found = shogun.search(text)
+        if "custom stage 102" not in text or "area 1" not in text or not found or int(found.group(1)) >= 56 \
+                or int(found.group(3)) > 384:
+            failures.append(f"{where}: Shogun not in, or not hurt: {text or '?'}")
+
+    one, _ = runs["dojo_fight"].result()
+    runs["dojo_fight2"].result()
+    for kind in ("state", "video"):
+        with open(os.path.join(work, "dojo_fight", kind + ".hashes"), "rb") as first, \
+                open(os.path.join(work, "dojo_fight2", kind + ".hashes"), "rb") as second:
+            if first.read() != second.read():
+                failures.append(f"the Dojo fight: two runs of the same script have different {kind} hashes")
+    shogun_hurt("the Dojo fight, frame 7500", one.get(7500, ""))
+    on_menu("the Dojo fight, frame 8500", one.get(8500, ""))
+    on_menu("the Dojo fight, frame 8900", one.get(8900, ""))    # (left alone, the menu goes on to the attract demo)
+    duo, _ = runs["pair_dojo"].result()
+    if "slots 1 0 -1 -1" not in duo.get(8600, ""):
+        failures.append("two players: not both in the Dojo at frame 8600: " + duo.get(8600, "?"))
+    shogun_hurt("two players, frame 8600", duo.get(8600, ""))
+    on_menu("two players, frame 9600", duo.get(9600, ""))
 
     # the Snow stage's scripted run (tests/console/snow_park*.txt), twice: the same hashes
     fight, _ = runs["fight"].result()

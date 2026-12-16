@@ -248,6 +248,7 @@ typedef struct
 	const custom_map_def *map;
 	const custom_boss_ops *boss;
 	void (*area_start)(void);    /* as each of its areas starts, or NULL */
+	bool drill;    /* over two areas: the apartment's drill lands and the boss takes its boss's place (else no drill) */
 } custom_stage_ops;
 
 const custom_stage_ops *custom_stage_on(void);                /* the active stage's, on one of its host stages in a game; else NULL */
@@ -287,7 +288,6 @@ unsigned custom_put_picture(unsigned from, uint32_t turtle, int32_t x, int32_t y
 bool custom_attack_turtles(hit_attack attack, bool flipped, int screen_x, int screen_y, int height, uint8_t reaction,
 	uint8_t damage);    /* a boss's attack: the first turtle it reaches is hurt */
 void custom_turtles_hit_boss(int screen_x, int screen_y, int height, hit_body body, bool (*take_hit)(uint8_t damage));
-bool custom_leave_step(bool *area_end_seen, unsigned *leave_frames);    /* the game ends once the area has; true when it did */
 /* A turtle hurt as a boss's or a hazard's hit does (check_attacks): its hit routine, the reaction, damage from its health */
 void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right);
 void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */

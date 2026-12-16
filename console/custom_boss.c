@@ -45,7 +45,6 @@
 #define BODY_DEPTH          8
 #define LEAP_DANGER_HEIGHT  32       /* his leap hurts while he falls below this */
 #define DEFEATED_FRAMES     CUSTOM_DEFEATED_FRAMES
-#define LEAVE_WAIT_FRAMES   900      /* (Shogun's) the area's end waited for this long at most before the game is ended anyway */
 #define TURTLE_HIT_FLAG     8u       /* a turtle's attack that landed */
 #define TURTLE_HITTABLE     2u
 #define TURTLE_ATTACKING    4u
@@ -262,22 +261,6 @@ void custom_turtles_hit_boss(int screen_x, int screen_y, int height, hit_body bo
 			&& take_hit((uint8_t)OBJECT(turtle)->damage))
 			OBJECT(turtle)->flags |= TURTLE_HIT_FLAG;
 	}
-}
-
-/* Between frames, once a boss is down and the area it opened is ending: waits for the game to mark the area beaten, then
-   (or after LEAVE_WAIT_FRAMES, or when the play scene is left) ends the game for the menu (console_quit_game; its game
-   over stops the stage and restores the art). True when it has. The caller keeps the two counters */
-bool custom_leave_step(bool *area_end_seen, unsigned *leave_frames)
-{
-	*area_end_seen = *area_end_seen || area_beaten != 0u;
-	if (!*area_end_seen)
-		return false;
-	if (scene != SCENE_PLAY || ++*leave_frames > LEAVE_WAIT_FRAMES)
-	{
-		console_quit_game();
-		return true;
-	}
-	return false;
 }
 
 /* Tora's attacks on a turtle: counted for the test */

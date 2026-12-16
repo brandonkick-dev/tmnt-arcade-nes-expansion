@@ -24,7 +24,7 @@
 #define PALETTE_COLOURS     16u
 /* One save buffer pair, for the largest set (only one stage is on): 8 poses of 16 cells and 3 kinds of 16 tiles */
 #define SAVED_CELLS         (8u * 16u)
-#define SAVED_TILES         (3u * 16u)    /* (Tora's 2 kinds; the Dojo's 3) */
+#define SAVED_TILES         (3u * 16u)    /* (none of either stage's until Task 4.12) */
 
 static uint8_t saved_cells[SAVED_CELLS * CELL_BYTES];
 static uint8_t saved_tiles[SAVED_TILES * TILE_BYTES];
@@ -104,5 +104,5 @@ void custom_art_palettes(void)
 	if (loaded->tile_palette != NULL)
 		put_palette(loaded->tile_palette_first, loaded->tile_palette);
 	if (ops != NULL && ops->palettes != NULL)
-		ops->palettes();    /* (a stage's own colours over them: the Dojo's panels) */
+		ops->palettes();    /* (a stage's own colours over them; neither stage has any now) */
 }

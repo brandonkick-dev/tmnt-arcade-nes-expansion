@@ -67,7 +67,7 @@ fx_t dojo_camera_limit(const dojo_state *s) {
         return def->camera_max_x;
     }
     /* Fallback if registry is unavailable (e.g. unit tests without the registry). */
-    return FX(960);
+    return FX(1056);
 }
 
 void dojo_hazard_tick(dojo_state *s) {

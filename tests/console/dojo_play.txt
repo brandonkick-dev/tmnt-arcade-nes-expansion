@@ -1,6 +1,7 @@
 # tmnt_console_headless --script, with tests/console/dojo.txt: player 1 (Leonardo, the turtle choice's first) walks right and
-# attacks every 30 frames from 1400 to 9300: three waves of Foot soldiers (Dojo panels hurting him as he stands on them), then
-# Shogun (in from about frame 8500, beaten about 9250), the area's end and the menu. Nothing is pressed from 9300 on, so the menu stays
+# attacks every 30 frames from 1400 to 7790: three waves of Foot soldiers in the Dojo's corridor, then the apartment and
+# Shogun, walking in (about frame 6830), beaten about frame 7710; the game ends on the menu (about frame 7830), where an
+# attack more would start a game, so there is none (tests/custom/check_stage.py)
 900 press jump1 2
 1300 hold right1
 1400 press attack1 2
@@ -217,54 +218,4 @@
 7730 press attack1 2
 7760 press attack1 2
 7790 press attack1 2
-7820 press attack1 2
-7850 press attack1 2
-7880 press attack1 2
-7910 press attack1 2
-7940 press attack1 2
-7970 press attack1 2
-8000 press attack1 2
-8030 press attack1 2
-8060 press attack1 2
-8090 press attack1 2
-8120 press attack1 2
-8150 press attack1 2
-8180 press attack1 2
-8210 press attack1 2
-8240 press attack1 2
-8270 press attack1 2
-8300 press attack1 2
-8330 press attack1 2
-8360 press attack1 2
-8390 press attack1 2
-8420 press attack1 2
-8450 press attack1 2
-8480 press attack1 2
-8510 press attack1 2
-8540 press attack1 2
-8570 press attack1 2
-8600 press attack1 2
-8630 press attack1 2
-8660 press attack1 2
-8690 press attack1 2
-8720 press attack1 2
-8750 press attack1 2
-8780 press attack1 2
-8810 press attack1 2
-8840 press attack1 2
-8870 press attack1 2
-8900 press attack1 2
-8930 press attack1 2
-8960 press attack1 2
-8990 press attack1 2
-9020 press attack1 2
-9050 press attack1 2
-9080 press attack1 2
-9110 press attack1 2
-9140 press attack1 2
-9170 press attack1 2
-9200 press attack1 2
-9230 press attack1 2
-9260 press attack1 2
-9290 press attack1 2
-9320 release right1
+7820 release right1
