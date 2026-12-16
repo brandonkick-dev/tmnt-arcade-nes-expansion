@@ -187,11 +187,11 @@ endif()
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/tora_art.json -o ${TMNT_ART_DIR}/tora_art.h
 			--name tora_art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/snow_art.json
-			${TMNT_ART_DIR}/art/snow_sky.png ${TMNT_ART_DIR}/art/snow_ground.png
+			${TMNT_ART_DIR}/art/snow_blocks.png
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/snow_art.json -o ${TMNT_ART_DIR}/snow_art.h
 			--name snow_art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/dojo_art.json
-			${TMNT_ART_DIR}/art/dojo_wall.png ${TMNT_ART_DIR}/art/dojo_floor.png ${TMNT_ART_DIR}/art/dojo_panel.png
+			${TMNT_ART_DIR}/art/dojo_blocks.png
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/dojo_art.json -o ${TMNT_ART_DIR}/dojo_art.h
 			--name dojo_art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/shogun_art.json ${TMNT_SHOGUN_ART}

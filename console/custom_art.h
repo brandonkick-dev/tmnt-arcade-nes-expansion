@@ -4,11 +4,10 @@
 #include <stdint.h>
 
 /* The custom stages' art (Bolt 02, SPIKE_02_ART.md; Bolt 03: the active stage's custom_art_set, console_internal.h, from
-   custom_stages.c): sprite poses and background tiles swapped into the sprite and tile memories over graphics only the
-   host area and its bosses use, and put back on stop. Stage 101: Tora's 8 poses and the Snow Park's sky and ground,
-   generated at build time (CMake: build/gen/tora_art.h, snow_art.h). */
+   custom_stages.c): the boss's poses and the background blocks' tiles swapped into the sprite and tile memories over
+   graphics the stage does not otherwise draw, and put back on stop. Generated at build time (CMake: build/gen). */
 
-/* Save the sprite cells and tiles the active set overwrites (stage 101: 0x3240-0x32BF and 0x4000-0x401F), then overwrite them. Saved
+/* Save the sprite cells and tiles the active set overwrites (the boss's cells; tiles from 0x0800), then overwrite them. Saved
    once: loading again while loaded (a RESTART) only overwrites again */
 void custom_art_load(void);
 

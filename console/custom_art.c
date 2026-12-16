@@ -22,9 +22,10 @@
 #define CELL_BYTES          128u
 #define TILE_BYTES          32u
 #define PALETTE_COLOURS     16u
-/* One save buffer pair, for the largest set (only one stage is on): 8 poses of 16 cells and 3 kinds of 16 tiles */
+/* One save buffer pair, for the largest set (only one stage is on): 8 poses of 16 cells and 64 blocks of 16 tiles (32 KB,
+   outside the work RAM) */
 #define SAVED_CELLS         (8u * 16u)
-#define SAVED_TILES         (3u * 16u)    /* (none of either stage's until Task 4.12) */
+#define SAVED_TILES         (64u * 16u)
 
 static uint8_t saved_cells[SAVED_CELLS * CELL_BYTES];
 static uint8_t saved_tiles[SAVED_TILES * TILE_BYTES];
@@ -60,7 +61,7 @@ void custom_art_load(void)
 			for (unsigned tx = 0; tx < 4; tx++)
 			{
 				const unsigned code = set->first_tile_code + kind * 16u + ty * 4u + tx;
-				const unsigned cell = set->tile_frames[kind][(ty / 2u) * 2u + tx / 2u];    /* (the picture is 2x2 cells) */
+				const unsigned cell = set->tile_frame[kind * 4u + (ty / 2u) * 2u + tx / 2u];    /* (the picture is 2x2 cells) */
 				const unsigned quarter = (ty % 2u) * 2u + tx % 2u;
 
 				memcpy(&game_tiles[(size_t)code * TILE_BYTES], &set->tile_cells[cell][quarter * TILE_BYTES], TILE_BYTES);

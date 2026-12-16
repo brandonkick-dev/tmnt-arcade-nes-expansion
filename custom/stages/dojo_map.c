@@ -1,42 +1,48 @@
 #include "dojo_map.h"
-#include <stddef.h>
-#include <stdbool.h>
 
-void dojo_map_build_blocks(uint8_t blocks[DOJO_BLOCKS * DOJO_BLOCK_BYTES])
+static const stage_map_ends ends = { DOJO_SIDE, DOJO_EDGE_LOW, DOJO_EDGE_HIGH, DOJO_RIGHT_A, DOJO_RIGHT_B, DOJO_LEFT };
+
+void dojo_map_build_blocks(uint8_t blocks[DOJO_BLOCKS * STAGE_BLOCK_BYTES])
 {
-    for (uint32_t k = 0; k < DOJO_BLOCKS; k++) {
-        /* Byte 0: attribute */
-        blocks[k * DOJO_BLOCK_BYTES + 0] = DOJO_BLOCK_ATTR;
+    stage_map_blocks(blocks, DOJO_BLOCKS);
+}
 
-        /* Bytes 1-16: tile low bytes with block-specific offset and column index */
-        for (uint32_t i = 1; i <= 16; i++) {
-            /* spec: DOJO_TILE_LOW + k * 16 + i where i is 1..16, so use (i-1) for 0-based indexing */
-            blocks[k * DOJO_BLOCK_BYTES + i] = DOJO_TILE_LOW + k * 16 + (i - 1);
-        }
+/* The hall: mats, the trim at the foot of the wall, wall panels, a beam along the top */
+static void hall(uint8_t *map, unsigned cols)
+{
+    for (unsigned col = 0; col < cols; col++) {
+        for (unsigned row = 0; row < STAGE_FLOOR_ROWS; row++)
+            stage_map_set(map, cols, col, row, (col / 2 + row) % 2 == 0 ? DOJO_MAT_A : DOJO_MAT_B);
+        stage_map_set(map, cols, col, 3, DOJO_TRIM);
+        for (unsigned row = 4; row < STAGE_MAP_ROWS; row++)
+            stage_map_set(map, cols, col, row, row == 6 ? DOJO_BEAM : DOJO_WALL);
     }
 }
 
-void dojo_map_build_map(uint8_t map[DOJO_MAP_ROWS * DOJO_MAP_WIDTH])
+void dojo_map_build_corridor(uint8_t map[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 2])
 {
-    for (uint32_t r = 0; r < DOJO_MAP_ROWS; r++) {
-        for (uint32_t c = 0; c < DOJO_MAP_COLS; c++) {
-            uint8_t *cellp = &map[r * DOJO_MAP_WIDTH + c * 2];
+    const unsigned cols = STAGE_CORRIDOR_COLS;
 
-            /* Entry: offset of a block from the blocks array (blocks are DOJO_BLOCK_BYTES apart).
-             * Wall above and below the floor rows; the floor rows, except the panel block in the hazard strips
-             * (stage x 352-447 and 704-799: columns 12-14 and 23-25 of 32 px: the layer starts 32 px in, 0x2000). */
-            uint16_t address;
+    hall(map, cols);
+    for (unsigned col = 3; col < STAGE_CORRIDOR_WALL_COL - 3; col += 12)    /* (3, 15, 27) */
+        stage_map_put(map, cols, col, 6, DOJO_DOOR, 2, 4);
+    for (unsigned col = 7; col < STAGE_CORRIDOR_WALL_COL - 1; col += 6)     /* (7, 13, 19, 25, 31, 37) */
+        stage_map_put(map, cols, col, 6, DOJO_BANNER, 1, 3);
+    stage_map_put(map, cols, 9, 4, DOJO_RACK, 2, 2);
+    stage_map_put(map, cols, 33, 4, DOJO_RACK, 2, 2);
+    stage_map_right_wall(map, cols, STAGE_CORRIDOR_WALL_COL, &ends);
+    stage_map_put(map, cols, STAGE_CORRIDOR_WALL_COL, 5, DOJO_EXIT, 2, 3);
+}
 
-            if (r < DOJO_FLOOR_FIRST || r > DOJO_FLOOR_LAST) {
-                address = 0 * DOJO_BLOCK_BYTES;
-            } else if ((c >= 12 && c <= 14) || (c >= 23 && c <= 25)) {
-                address = 2 * DOJO_BLOCK_BYTES;
-            } else {
-                address = 1 * DOJO_BLOCK_BYTES;
-            }
+void dojo_map_build_room(uint8_t map[STAGE_MAP_ROWS * STAGE_ROOM_COLS * 2])
+{
+    const unsigned cols = STAGE_ROOM_COLS;
 
-            cellp[0] = (address >> 8) & 0xFF;
-            cellp[1] = address & 0xFF;
-        }
-    }
+    hall(map, cols);
+    stage_map_put(map, cols, 5, 4, DOJO_RACK, 2, 2);
+    stage_map_put(map, cols, 8, 6, DOJO_BANNER, 1, 3);
+    stage_map_put(map, cols, 9, 6, DOJO_BANNER, 1, 3);
+    stage_map_left_wall(map, cols, STAGE_ROOM_LEFT_COL, &ends);
+    stage_map_right_wall(map, cols, STAGE_ROOM_WALL_COL, &ends);
+    stage_map_put(map, cols, STAGE_ROOM_WALL_COL, 5, DOJO_ENTRY, 2, 3);
 }

@@ -10,6 +10,8 @@
 
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "custom_art.h"
+#include "stages/dojo_map.h"
+#include "stages/snow_park_map.h"
 #include "stages/stage_dojo.h"
 #include "stages/stage_snow_park.h"
 #include "game.h"
@@ -17,6 +19,7 @@
 #include <stdio.h>
 
 #include "tora_art.h"
+#include "snow_art.h"
 #include "dojo_art.h"
 #include "shogun_art.h"
 #include "bosses/shogun_sprite.h"
@@ -24,6 +27,7 @@
 #define TORA_FIRST_CODE      0x3240u    /* pose p: cells TORA_FIRST_CODE + p * 16 (Bebop's: not in areas 0 and 1) */
 #define TORA_POSES           8u
 #define TORA_PALETTE_FIRST   384u       /* sprite bank 8 */
+#define TILE_PALETTE_FIRST   752u       /* layer B colour 7 (the blocks' attribute); 1 and 2 are the drill's */
 #define APRIL_SLOT           47u        /* April's object in areas 0 and 1 (SPIKE_04_HOST) */
 
 /* ---- Stage 101: SNOWY CENTRAL PARK ---- */
@@ -68,7 +72,7 @@ static const uint16_t *const tora_poses[TORA_POSES] = {
 
 static const custom_art_set park_art = {
 	TORA_FIRST_CODE, TORA_POSES, tora_poses, tora_art_cells, tora_art_palette, TORA_PALETTE_FIRST,
-	0, 0, NULL, NULL, NULL, 0,    /* (no background tiles of ours until 4.12) */
+	STAGE_MAP_FIRST_TILE, SNOW_BLOCKS, snow_art_frame_snow_blocks, snow_art_cells, snow_art_palette, TILE_PALETTE_FIRST,
 };
 
 /* Both stages: the burning building's corridor and apartment (areas 0 and 1), quiet: no April (the object in her slot goes) and
@@ -143,7 +147,7 @@ static const uint16_t *const shogun_poses[SHOGUN_POSE_COUNT] = {
 
 static const custom_art_set dojo_art_set = {    /* (Shogun's cells are Shredder's: not in areas 0 and 1) */
 	SHOGUN_FIRST_CELL, SHOGUN_POSE_COUNT, shogun_poses, shogun_art_cells, shogun_art_palette, SHOGUN_PALETTE_FIRST,
-	0, 0, NULL, NULL, NULL, 0,    /* (no background tiles of ours until 4.12) */
+	STAGE_MAP_FIRST_TILE, DOJO_BLOCKS, dojo_art_frame_dojo_blocks, dojo_art_cells, dojo_art_palette, TILE_PALETTE_FIRST,
 };
 
 static void dojo_describe(char *text, size_t size)
@@ -151,19 +155,27 @@ static void dojo_describe(char *text, size_t size)
 	describe_stage(text, size, "dojo", (unsigned)dojo.next_wave, (unsigned)dojo.enemies_alive, dojo.camera_x);
 }
 
+static const custom_map_def park_map = {
+	SNOW_BLOCKS, snow_map_build_blocks, snow_map_build_corridor, snow_map_build_room,
+};
+
+static const custom_map_def dojo_maps = {
+	DOJO_BLOCKS, dojo_map_build_blocks, dojo_map_build_corridor, dojo_map_build_room,
+};
+
 static const custom_stage_ops stages[] = {
 	{
 		CUSTOM_STAGE_SNOW_PARK,
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
 		NULL, quiet_host, NULL, NULL, park_describe,
-		&park_art, NULL, &tora_boss_ops,    /* (no map of ours until 4.12) */
+		&park_art, &park_map, &tora_boss_ops,
 		quiet_area_start, true,
 	},
 	{
 		CUSTOM_STAGE_DOJO,
 		dojo_op_reset, dojo_op_wave_step, dojo_op_enemy_defeated, dojo_op_enemies_alive, dojo_op_waves_done,
 		dojo_op_camera_limit, NULL, quiet_host, NULL, NULL, dojo_describe,
-		&dojo_art_set, NULL, &shogun_boss_ops,    /* (no map of ours until 4.12) */
+		&dojo_art_set, &dojo_maps, &shogun_boss_ops,
 		quiet_area_start, false,    /* (no drill: its boss walks in) */
 	},
 };

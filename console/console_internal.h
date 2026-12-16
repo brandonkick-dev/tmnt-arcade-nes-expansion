@@ -204,20 +204,19 @@ typedef struct
 	const uint8_t (*sprite_cells)[128];
 	const uint16_t *sprite_palette;
 	unsigned sprite_palette_first;
-	unsigned first_tile_code, tile_kinds;    /* kind k: tiles first + k * 16 + ty * 4 + tx */
-	const uint16_t *const *tile_frames;      /* each kind: 4 indexes into tile_cells (2x2 cells) */
+	unsigned first_tile_code, tile_kinds;    /* kind k (a map's block k): tiles first + k * 16 + ty * 4 + tx */
+	const uint16_t *tile_frame;              /* the sheet's: 4 indexes into tile_cells (2x2 cells) a kind, in order */
 	const uint8_t (*tile_cells)[128];
 	const uint16_t *tile_palette;
 	unsigned tile_palette_first;
 } custom_art_set;
 
-typedef struct
+typedef struct    /* a stage's maps over areas 0 and 1 (custom/stages/stage_map.h) */
 {
-	unsigned rows, width;                    /* the map's rows and bytes a row */
-	unsigned blocks_size, map_size;          /* the buffers' bytes the overlays take */
-	bool copy_floor;                         /* blocks carry the host's floor row (33 bytes) or not (17) */
-	void (*build_blocks)(uint8_t *blocks, const uint8_t (*floor_cells)[16]);
-	void (*build_map)(uint8_t *map);
+	unsigned blocks;                         /* how many the blocks are */
+	void (*build_blocks)(uint8_t *blocks);
+	void (*build_corridor)(uint8_t *map);    /* area 0's */
+	void (*build_room)(uint8_t *map);        /* area 1's */
 } custom_map_def;
 
 typedef struct
@@ -295,6 +294,8 @@ void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice s
 /* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers
    start; any other area start takes it away), called from wide.c's start_area_layers */
 void custom_map_install(void);
+/* Layer B drawn again from the installed map (the game's drill leaves its picture in it) */
+void custom_map_redraw(void);
 
 /* The menu's LAN page again: console_back_to_lan_page as a LAN game ends for this device (console.c: after the game's
    game over), console_open_lan_page the page itself (menu.c) */

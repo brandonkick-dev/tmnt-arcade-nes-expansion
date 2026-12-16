@@ -185,6 +185,7 @@ static void end_room(const custom_stage_ops *ops)
 	{
 		drill_arrival = 1;
 		drill_arrival_step = DRILL_NO_STEP;
+		custom_map_redraw();    /* (over the landed pod the drill's end draws into our room) */
 	}
 	custom_boss_update(boss_in);
 }

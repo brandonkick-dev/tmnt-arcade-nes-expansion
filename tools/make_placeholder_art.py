@@ -10,23 +10,22 @@ CLI:
 Outputs for Snow Park (Tora):
 - 64x64 RGBA PNGs with transparent background: tora_idle, tora_walk_a, tora_walk_b,
   tora_leap, tora_breath, tora_hurt, tora_down, tora_puff.
-- 32x32 fully opaque PNGs: snow_sky, snow_ground.
 
 Outputs for Dojo (Shogun):
 - Seven 64x64 RGBA PNGs: shogun_idle, shogun_walk_a, shogun_walk_b,
   shogun_charge, shogun_slash, shogun_hurt, shogun_down.
   Metal grey and red palette (recognizably not Tora's).
 
-Outputs for Dojo tiles:
-- Three 32x32 fully opaque PNGs: dojo_wall, dojo_floor, dojo_panel.
-  The panel tile uses only colour index 14 for its lit part.
+Outputs for both stages' backgrounds:
+- snow_blocks, dojo_blocks: 32 pixels wide, one fully opaque 32x32 block under
+  another, in the order of the enums in custom/stages/*_map.h; <= 15 colours each.
 
 All images within the packer's limits: <= 15 colours total for sprites,
 index 0 transparent for sprites with RGBA mode, 16x16 aligned tiles.
 Output is identical run to run.
 
 --self-test generates into a temporary directory and checks sizes, colour counts
-and that PNGs differ, plus extra Dojo-specific checks (panel uses only index 14).
+and that PNGs differ.
 """
 
 import sys
@@ -51,17 +50,6 @@ TORA_STRIPE_LIGHT = (64, 64, 70)  # lighter stripe
 TORA_PAWS = (240, 200, 180)      # paw pad
 TORA_TAIL = (255, 255, 255)      # tail fur
 TORA_TAIL_OUTLINE = (32, 32, 32)
-
-# Snow Park background colors (<= 14 total across snow_sky and snow_ground)
-BG_SKY_DARK_BLUE = (80, 90, 115)
-BG_SKY_MEDIUM_BLUE = (120, 130, 160)
-BG_SNOW_WHITE = (240, 245, 255)
-BG_MOUNTAIN_ICE = (230, 230, 240)
-
-BG_GROUND_DARK = (180, 185, 195)
-BG_GROUND_MID = (210, 215, 225)
-BG_SNOW_LIGHT = (245, 250, 255)
-BG_ICE_COLD = (170, 210, 255)
 
 # Shogun sprite colors - metal grey and red for the Shredder suit (distinct from Tora's white tiger) - RGB only
 SHOGUN_METAL_GREY_DARK = (60, 70, 80)    # dark metallic armor
@@ -768,150 +756,241 @@ def create_shogun_down() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
-# Background generators for Snow Park
+# Stage backgrounds: 32x32 blocks, one sheet a stage, in the order of the enums in custom/stages/*_map.h.
+# Our own shapes. Each stage's blocks share one palette of at most 15 colours; every pixel is opaque.
 # ---------------------------------------------------------------------------
 
-def create_snow_sky() -> Image.Image:
-    """Create snow_sky background (32x32, fully opaque)."""
-    C1 = BG_SKY_DARK_BLUE + (255,)
-    C2 = BG_SKY_MEDIUM_BLUE + (255,)
-    C3 = BG_SNOW_WHITE + (255,)
-    C4 = BG_MOUNTAIN_ICE + (255,)
+# the side walls' floor edges run at 45 degrees where the game's walls are: this far into their block (measured)
+RIGHT_EDGE = 10
 
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 255))
+SNOW = {"sky": (24, 32, 72), "star": (248, 248, 248), "far": (56, 72, 120), "far_lit": (248, 216, 120),
+        "snow": (232, 240, 248), "snow_mid": (200, 216, 240), "snow_dark": (152, 176, 216), "bark": (88, 56, 40),
+        "bark_dark": (56, 32, 24), "iron": (64, 72, 80), "lamp": (248, 232, 144), "wood": (168, 104, 56),
+        "stone": (112, 120, 144), "ice": (136, 208, 240)}
+DOJO = {"wall": (64, 80, 104), "wall_dark": (40, 48, 72), "line": (112, 136, 160), "beam": (96, 56, 40),
+        "beam_lit": (136, 88, 56), "mat": (168, 160, 104), "mat_dark": (136, 128, 80), "edge": (48, 40, 32),
+        "paper": (232, 224, 200), "wood": (120, 72, 40), "red": (176, 40, 40), "gold": (232, 184, 72),
+        "glow": (96, 232, 216), "black": (16, 16, 24)}
+
+
+def canvas(width, height, colour):
+    img = Image.new("RGBA", (width, height), colour + (255,))
     draw = ImageDraw.Draw(img)
+    draw.fontmode = "1"
+    return img, draw
 
-    # Checkerboard pattern top half
-    for y in range(16):
-        for x in range(32):
-            color_idx = (y // 8 + x // 8) % 2
-            if color_idx == 0:
-                draw.point((x, y), fill=C1)
-            else:
-                draw.point((x, y), fill=C2)
 
-    # Bottom half - mountain silhouette pattern
-    for y in range(16, 32):
-        row = y - 16
-        for x in range(32):
-            if x < 4 or x > 28:
-                draw.point((x, y), fill=C1)
-            else:
-                col = (row + x) % 4
-                colors = [C3, C4, C3, C4]
-                draw.point((x, y), fill=colors[col])
+def cut(img):
+    """An object's picture as its blocks, row by row from the top left"""
+    return [img.crop((x, y, x + 32, y + 32)) for y in range(0, img.height, 32) for x in range(0, img.width, 32)]
 
-    # Snow flakes
-    flake_positions = [(8, 10), (16, 18), (24, 8), (28, 25)]
-    for fx, fy in flake_positions:
-        draw.point((fx, fy), fill=C3)
 
+def edge_blocks(floor_block, side_colour, line_colour):
+    """A right wall's two floor pieces and a left wall's one: floor on the room's side of a 45 degree line"""
+    pieces = []
+    for keeps in (lambda x, y: x < y + RIGHT_EDGE, lambda x, y: x < y + RIGHT_EDGE - 32,
+                  lambda x, y: x >= 31 - y):
+        img = floor_block.copy()
+        for y in range(32):
+            for x in range(32):
+                if not keeps(x, y):
+                    img.putpixel((x, y), side_colour + (255,))
+                elif not (keeps(x + 2, y) and keeps(x - 2, y)):
+                    img.putpixel((x, y), line_colour + (255,))
+        pieces.append(img)
+    return pieces
+
+
+def side_edge(behind, side_colour, line_colour):
+    """The back wall's corner: what is behind, then the side wall from RIGHT_EDGE on"""
+    img = behind.copy()
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([RIGHT_EDGE, 0, 31, 31], fill=side_colour)
+    draw.rectangle([RIGHT_EDGE, 0, RIGHT_EDGE + 1, 31], fill=line_colour)
     return img
 
 
-def create_snow_ground() -> Image.Image:
-    """Create snow_ground background (32x32, fully opaque)."""
-    C1 = BG_GROUND_DARK + (255,)
-    C2 = BG_GROUND_MID + (255,)
-    C3 = BG_SNOW_LIGHT + (255,)
-    C4 = BG_ICE_COLD + (255,)
+def snow_blocks():
+    c = SNOW
+    sky, draw = canvas(32, 32, c["sky"])
+    for x, y in ((5, 7), (21, 19), (28, 3)):
+        draw.point((x, y), fill=c["star"])
 
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 255))
-    draw = ImageDraw.Draw(img)
+    def skyline(heights):
+        img = sky.copy()
+        draw = ImageDraw.Draw(img)
+        for n, top in enumerate(heights):
+            draw.rectangle([n * 8, top, n * 8 + 7, 31], fill=c["far"])
+            for y in range(top + 4, 28, 8):
+                if (n + y) % 3 == 0:
+                    draw.rectangle([n * 8 + 3, y, n * 8 + 4, y + 2], fill=c["far_lit"])
+        return img
 
-    # Horizontal stripes
-    for y in range(16):
-        row_idx = y % 4
-        color = [C1, C2, C3, C4][row_idx]
-        draw.line([0, y, 32, y], fill=color)
+    skyline_a, skyline_b = skyline((14, 6, 18, 10)), skyline((8, 16, 4, 20))
+    bank, draw = canvas(32, 32, c["far"])
+    for x in (-8, 8, 24):
+        draw.ellipse([x, 6, x + 23, 30], fill=c["snow_mid"])
+        draw.ellipse([x + 3, 6, x + 19, 20], fill=c["snow"])
+    draw.rectangle([0, 24, 31, 31], fill=c["snow_mid"])
+    draw.line([0, 31, 31, 31], fill=c["snow_dark"])
+    ground, draw = canvas(32, 32, c["snow"])
+    for x, y in ((3, 6), (19, 3), (11, 18), (27, 24)):
+        draw.line([x, y, x + 3, y], fill=c["snow_mid"])
+    steps = ground.copy()
+    draw = ImageDraw.Draw(steps)
+    for x, y in ((4, 20), (14, 12), (22, 22)):
+        draw.ellipse([x, y, x + 4, y + 2], fill=c["snow_dark"])
+    side, draw = canvas(32, 32, c["stone"])
+    for y in (7, 23):
+        draw.line([0, y, 31, y], fill=c["iron"])
+    for x, y in ((8, 8), (24, 24)):
+        draw.line([x, y, x, y + 14], fill=c["iron"])
 
-    for y in range(16, 32):
-        row_idx = (y - 16) % 4
-        color = [C1, C2, C3, C4][row_idx]
-        draw.line([0, y, 32, y], fill=color)
+    def over_park(width, height):
+        """The park behind an object standing on the floor's back edge: sky, the far skyline, the bank"""
+        img, _ = canvas(width, height, c["sky"])
+        for x in range(0, width, 32):
+            for y in range(0, height - 64, 32):
+                img.paste(sky, (x, y))
+            if height >= 64:
+                img.paste(skyline_a, (x, height - 64))
+            img.paste(bank, (x, height - 32))
+        return img
 
-    # Ice crystals
-    crystal_positions = [(8, 26), (16, 27), (24, 28)]
-    for cx, cy in crystal_positions:
-        draw.point((cx, cy), fill=C3)
+    tree = over_park(64, 128)
+    draw = ImageDraw.Draw(tree)
+    draw.rectangle([27, 40, 36, 124], fill=c["bark"])
+    draw.rectangle([33, 40, 36, 124], fill=c["bark_dark"])
+    for x, y, to_x, to_y in ((30, 70, 6, 36), (33, 56, 58, 22), (30, 48, 18, 8), (32, 84, 56, 62), (16, 52, 4, 54),
+                             (46, 40, 60, 44)):
+        draw.line([x, y, to_x, to_y], fill=c["bark"], width=4)
+        draw.line([x, y - 3, to_x, to_y - 3], fill=c["snow"], width=1)
+    lamp = over_park(32, 128)
+    draw = ImageDraw.Draw(lamp)
+    draw.rectangle([14, 28, 18, 122], fill=c["iron"])
+    draw.rectangle([9, 118, 23, 125], fill=c["iron"])
+    draw.polygon([(6, 16), (26, 16), (22, 30), (10, 30)], fill=c["lamp"])
+    draw.polygon([(4, 16), (16, 6), (28, 16)], fill=c["iron"])
+    draw.line([8, 11, 16, 5], fill=c["snow"], width=2)
+    bench = over_park(64, 32)
+    draw = ImageDraw.Draw(bench)
+    draw.rectangle([4, 8, 59, 13], fill=c["wood"])
+    draw.rectangle([4, 16, 59, 22], fill=c["wood"])
+    draw.line([4, 7, 59, 7], fill=c["snow"], width=2)
+    for x in (8, 52):
+        draw.rectangle([x, 8, x + 3, 31], fill=c["iron"])
+    gate, draw = canvas(64, 96, c["stone"])
+    draw.rectangle([6, 12, 57, 95], fill=c["sky"])
+    draw.ellipse([6, -4, 57, 28], fill=c["sky"])
+    for x in range(8, 57, 12):
+        draw.rectangle([x, 8, x + 2, 95], fill=c["iron"])
+        draw.polygon([(x - 2, 10), (x + 1, 2), (x + 4, 10)], fill=c["iron"])
+    draw.line([6, 34, 57, 34], fill=c["iron"], width=3)
+    fountain = over_park(96, 64)
+    draw = ImageDraw.Draw(fountain)
+    draw.rectangle([6, 44, 89, 60], fill=c["stone"])
+    draw.ellipse([6, 36, 89, 52], fill=c["ice"])
+    draw.rectangle([44, 16, 51, 44], fill=c["stone"])
+    draw.ellipse([32, 10, 63, 22], fill=c["ice"])
+    for x in (34, 40, 55, 61):
+        draw.line([x, 18, x, 30 + x % 7], fill=c["ice"], width=2)
+    draw.line([6, 60, 89, 60], fill=c["iron"], width=2)
 
-    return img
-
-
-# ---------------------------------------------------------------------------
-# Tile generators for Dojo background
-# ---------------------------------------------------------------------------
-
-def create_dojo_wall() -> Image.Image:
-    """Create dojo_wall tile (32x32, fully opaque)."""
-    # High-tech metallic wall with subtle patterns
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 255))
-    draw = ImageDraw.Draw(img)
-
-    # Base metal grey
-    base_color = SHOGUN_METAL_GREY_DARK + (255,)
-    light_color = SHOGUN_METAL_GREY_LIGHT + (255,)
-
-    # Grid pattern for high-tech aesthetic
-    for y in range(32):
-        for x in range(32):
-            if (x // 8 + y // 8) % 2 == 0:
-                draw.point((x, y), fill=base_color)
-            else:
-                draw.point((x, y), fill=light_color)
-
-    # Subtle vertical panel lines
-    for x in [8, 16, 24]:
-        draw.line([(x, 0), (x, 32)], fill=(40, 50, 60, 255), width=2)
-
-    return img
-
-
-def create_dojo_floor() -> Image.Image:
-    """Create dojo_floor tile (32x32, fully opaque)."""
-    # High-tech floor with metallic sheen
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 255))
-    draw = ImageDraw.Draw(img)
-
-    # Floor colors - dark metallic base with lighter accents
-    floor_dark = (50, 60, 70, 255)
-    floor_light = (80, 90, 100, 255)
-
-    # Checkerboard pattern
-    for y in range(32):
-        for x in range(32):
-            if (x + y) % 2 == 0:
-                draw.point((x, y), fill=floor_dark)
-            else:
-                draw.point((x, y), fill=floor_light)
-
-    # Subtle grid lines for high-tech appearance
-    for y in [8, 16, 24]:
-        draw.line([(0, y), (32, y)], fill=(70, 80, 90, 255), width=2)
-
-    return img
+    return ([sky, skyline_a, skyline_b, bank, ground, steps, side,
+             side_edge(bank, c["stone"], c["snow"]), side_edge(sky, c["stone"], c["snow"])]
+            + edge_blocks(ground, c["stone"], c["snow_dark"])
+            + cut(tree) + cut(lamp) + cut(bench) + cut(gate) + cut(fountain))
 
 
-def create_dojo_panel() -> Image.Image:
-    """Create dojo_panel tile (32x32, fully opaque)."""
-    # Hazard panel - only uses color index 14 for lit part
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 255))
-    draw = ImageDraw.Draw(img)
+def dojo_blocks():
+    c = DOJO
+    wall, draw = canvas(32, 32, c["wall"])
+    draw.rectangle([0, 0, 1, 31], fill=c["wall_dark"])
+    draw.line([2, 0, 2, 31], fill=c["line"])
+    draw.rectangle([8, 26, 24, 28], fill=c["wall_dark"])
+    beam = wall.copy()
+    draw = ImageDraw.Draw(beam)
+    draw.rectangle([0, 8, 31, 23], fill=c["beam"])
+    draw.line([0, 9, 31, 9], fill=c["beam_lit"], width=2)
+    draw.rectangle([14, 12, 18, 18], fill=c["gold"])
+    trim = wall.copy()
+    draw = ImageDraw.Draw(trim)
+    draw.rectangle([0, 18, 31, 31], fill=c["beam"])
+    draw.line([0, 19, 31, 19], fill=c["beam_lit"], width=2)
+    draw.line([0, 30, 31, 30], fill=c["edge"], width=2)
 
-    # Dark off-state background
-    dark_panel = SHOGUN_METAL_GREY_DARK + (255,)
-    lit_color = SHOGUN_HANEBI_RED + (255,)      # This is our color index 14 equivalent
+    def mat(colour, weave):
+        img, draw = canvas(32, 32, colour)
+        for y in range(3, 32, 6):
+            for x in range((y // 6) % 2 * 4, 32, 8):
+                draw.line([x, y, x + 3, y], fill=weave)
+        draw.line([0, 0, 31, 0], fill=c["edge"])
+        draw.line([0, 0, 0, 31], fill=c["edge"])
+        return img
 
-    # Off state - mostly dark
-    for y in range(32):
-        for x in range(32):
-            draw.point((x, y), fill=dark_panel)
+    mat_a, mat_b = mat(c["mat"], c["mat_dark"]), mat(c["mat_dark"], c["mat"])
+    side, draw = canvas(32, 32, c["wall_dark"])
+    draw.line([0, 15, 31, 15], fill=c["black"])
+    draw.line([15, 0, 15, 31], fill=c["black"])
 
-    # Lit section on right half (the hazard area)
-    for y in range(16, 32):
-        for x in range(16, 32):
-            draw.point((x, y), fill=lit_color)
+    def over_hall(width, height, foot=True):
+        """The hall's wall behind an object; with 'foot', its foot is on the floor's back edge"""
+        img, _ = canvas(width, height, c["wall"])
+        for x in range(0, width, 32):
+            for y in range(0, height, 32):
+                img.paste(wall, (x, y))
+            if foot:
+                img.paste(trim, (x, height - 32))
+        return img
 
+    door = over_hall(64, 128)
+    draw = ImageDraw.Draw(door)
+    draw.rectangle([2, 8, 61, 127], fill=c["wood"])
+    for x in (6, 34):
+        draw.rectangle([x, 14, x + 23, 120], fill=c["paper"])
+        for y in range(14, 121, 21):
+            draw.line([x, y, x + 23, y], fill=c["wood"], width=2)
+        for gx in (x + 7, x + 15):
+            draw.line([gx, 14, gx, 120], fill=c["wood"], width=2)
+    banner = over_hall(32, 96, foot=False)
+    banner.paste(beam, (0, 0))    # (its top hangs on the beam)
+    draw = ImageDraw.Draw(banner)
+    draw.rectangle([4, 2, 27, 5], fill=c["gold"])
+    draw.polygon([(6, 6), (25, 6), (25, 70), (16, 80), (6, 70)], fill=c["red"])
+    draw.ellipse([9, 18, 22, 31], outline=c["gold"], width=2)
+    for y in (40, 48, 56):
+        draw.line([11, y, 20, y], fill=c["gold"], width=3)
+    rack = over_hall(64, 64)
+    draw = ImageDraw.Draw(rack)
+    draw.rectangle([4, 6, 59, 63], fill=c["black"])
+    for n, y in enumerate((12, 28, 44)):
+        draw.rectangle([8, y, 55, y + 10], fill=c["wall_dark"])
+        for x in range(12, 52, 8):
+            draw.rectangle([x, y + 3, x + 3, y + 6], fill=c["glow"] if (x // 8 + n) % 3 else c["red"])
+
+    def doorway(inside, frame):
+        img, draw = canvas(64, 96, c["wall_dark"])
+        draw.rectangle([6, 8, 57, 95], fill=frame)
+        draw.rectangle([10, 12, 53, 95], fill=inside)
+        draw.rectangle([0, 0, 63, 5], fill=c["beam"])
+        return img, draw
+
+    exit_door, draw = doorway(c["black"], c["wood"])
+    draw.rectangle([24, 16, 39, 24], fill=c["glow"])
+    entry, draw = doorway(c["black"], c["red"])
+    draw.ellipse([22, 26, 41, 45], outline=c["gold"], width=3)
+
+    return ([wall, beam, trim, mat_a, mat_b, side,
+             side_edge(trim, c["wall_dark"], c["line"]), side_edge(wall, c["wall_dark"], c["line"])]
+            + edge_blocks(mat_a, c["wall_dark"], c["edge"])
+            + cut(door) + cut(banner) + cut(rack) + cut(exit_door) + cut(entry))
+
+
+def sheet(blocks):
+    """The blocks one under another: the packer's frame is then 4 cells a block, in order"""
+    img = Image.new("RGBA", (32, 32 * len(blocks)), (0, 0, 0, 255))
+    for n, block in enumerate(blocks):
+        img.paste(block, (0, 32 * n))
     return img
 
 
@@ -967,29 +1046,10 @@ def generate_all_art(out_dir: str) -> None:
     ]:
         img.save(os.path.join(out_dir, f"{name}.png"), "PNG")
 
-    # Generate Snow Park backgrounds
-    snow_sky = create_snow_sky()
-    snow_ground = create_snow_ground()
+    # The stages' background blocks
+    sheet(snow_blocks()).save(os.path.join(out_dir, "snow_blocks.png"), "PNG")
+    sheet(dojo_blocks()).save(os.path.join(out_dir, "dojo_blocks.png"), "PNG")
 
-    # Save backgrounds
-    for name, img in [
-        ("snow_sky", snow_sky),
-        ("snow_ground", snow_ground),
-    ]:
-        img.save(os.path.join(out_dir, f"{name}.png"), "PNG")
-
-    # Generate Dojo tiles
-    dojo_wall = create_dojo_wall()
-    dojo_floor = create_dojo_floor()
-    dojo_panel = create_dojo_panel()
-
-    # Save dojo tiles
-    for name, img in [
-        ("dojo_wall", dojo_wall),
-        ("dojo_floor", dojo_floor),
-        ("dojo_panel", dojo_panel),
-    ]:
-        img.save(os.path.join(out_dir, f"{name}.png"), "PNG")
 
 
 def get_colors_from_png(png_path: str) -> set:
@@ -1015,8 +1075,7 @@ def self_test():
             "shogun_idle.png", "shogun_walk_a.png", "shogun_walk_b.png",
             "shogun_charge.png", "shogun_slash.png", "shogun_hurt.png",
             "shogun_down.png",
-            "snow_sky.png", "snow_ground.png",
-            "dojo_wall.png", "dojo_floor.png", "dojo_panel.png",
+            "snow_blocks.png", "dojo_blocks.png",
         ]
 
         for filename in required_files:
@@ -1042,18 +1101,15 @@ def self_test():
                 print(f"self-test FAIL: {name}.png has wrong size {img.size}")
                 sys.exit(1)
 
-        for name in ["snow_sky", "snow_ground"]:
-            path = os.path.join(tmpdir, f"{name}.png")
-            img = Image.open(path)
-            if img.size != (32, 32):
+        # A stage's sheet: whole blocks, at most 64 of them, opaque, one palette
+        for name in ["snow_blocks", "dojo_blocks"]:
+            img = Image.open(os.path.join(tmpdir, f"{name}.png")).convert("RGBA")
+            colours = img.getcolors(1 << 16)
+            if img.width != 32 or img.height % 32 or img.height > 64 * 32:
                 print(f"self-test FAIL: {name}.png has wrong size {img.size}")
                 sys.exit(1)
-
-        for name in ["dojo_wall", "dojo_floor", "dojo_panel"]:
-            path = os.path.join(tmpdir, f"{name}.png")
-            img = Image.open(path)
-            if img.size != (32, 32):
-                print(f"self-test FAIL: {name}.png has wrong size {img.size}")
+            if len(colours) > 15 or any(colour[3] != 255 for _, colour in colours):
+                print(f"self-test FAIL: {name}.png has {len(colours)} colours or a see-through pixel")
                 sys.exit(1)
 
         # Check color counts (should be <= 15 for sprite group)
@@ -1094,34 +1150,6 @@ def self_test():
                 if bytes1 == bytes2:
                     print(f"self-test FAIL: {all_files[i]} and {all_files[j]} are identical")
                     sys.exit(1)
-
-        # Check dojo_panel uses only index 14 color for lit part
-        panel_path = os.path.join(tmpdir, "dojo_panel.png")
-        panel_img = Image.open(panel_path)
-
-        # The panel should have dark background and red-lit section
-        # Read non-transparent pixels from the right half (lit area)
-        lit_pixels = set()
-        for y in range(16, 32):
-            for x in range(16, 32):
-                pixel = panel_img.getpixel((x, y))
-                if pixel[3] >= 128:
-                    rgb = tuple(pixel[:3])
-                    lit_pixels.add(rgb)
-
-        # Check that all lit pixels are the same (index 14 color)
-        if len(lit_pixels) != 1:
-            print(f"self-test FAIL: dojo_panel's lit area has {len(lit_pixels)} different colors, expected 1")
-            sys.exit(1)
-
-        # Verify it's a red-ish color close to SHOGUN_HANEBI_RED
-        expected_lit_color = SHOGUN_HANEBI_RED[:3]
-        actual_lit_color = list(lit_pixels)[0][:3]
-        if abs(actual_lit_color[0] - expected_lit_color[0]) > 10 or \
-           abs(actual_lit_color[1] - expected_lit_color[1]) > 10 or \
-           abs(actual_lit_color[2] - expected_lit_color[2]) > 10:
-            print(f"self-test FAIL: dojo_panel's lit color is {actual_lit_color}, expected near {expected_lit_color}")
-            sys.exit(1)
 
         print("self-test OK")
 

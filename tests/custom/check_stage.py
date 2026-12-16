@@ -16,6 +16,9 @@
    three waves hold the camera at 256, 576 and 896 (WIDE 0 and 3), which never passes the corridor's 1056, and after the
    last the game's own walk leads into the apartment (area 1). There the drill lands and lets out Tora, not Rocksteady
    (Task 4.10): the area is held, the boss music plays.
+   Each stage's two areas are drawn with its own blocks and map (Task 4.12), and after the Snow stage's drill the room
+   is drawn again over the landed pod.
+
 2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
    played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back). And area 0,
    after a quit from the stage's second part, is as in a fresh boot: its walls the same pixels, its fire and cry back.
@@ -44,6 +47,15 @@ from PIL import Image
 import numpy as np
 
 SKIP = 77
+def our_pixels(picture, palette):
+    """The fraction of a picture's pixels in one of the palette's colours, as the game shows them (5 bits a channel)"""
+    shown = {tuple((v >> 3) << 3 | v >> 5 for v in colour) for colour in palette.values()}
+    found = np.zeros(picture.shape[:2], dtype=bool)
+    for colour in shown:
+        found |= (picture == np.array(colour)).all(axis=2)
+    return float(found.mean())
+
+
 BALLOON_RGB = (123, 123, 214)    # a speech balloon's fill (the game's)
 PARK_TRIGGERS = {1: 256, 2: 576, 3: 896}    # the Snow stage's waves' cameras
 SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB 255, 255, 206)
@@ -156,11 +168,14 @@ def main():
     # the cores this process may use, which can be fewer than the machine's (Linux says; elsewhere the machine's)
     cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
     with ThreadPoolExecutor(cores) as pool:
-        check(start_runs(pool, headless, assets, source, work), work)
+        check(start_runs(pool, headless, assets, source, work), work, source)
 
 
-def check(runs, work):
+def check(runs, work, source):
     failures = []
+    sys.path.insert(0, os.path.join(source, "tools"))
+    sys.dont_write_bytecode = True    # (nothing written into the source's tools)
+    from make_placeholder_art import DOJO, SNOW    # (the colours of the stages' blocks)
 
     def flames(picture):    # the fire's pixels along the bottom of the screen
         red, green, blue = (picture[190:224, :, n] for n in range(3))
@@ -213,6 +228,10 @@ def check(runs, work):
                 problems.append(f"frame {frame}: the fire is drawn ({flames(pictures[frame])} pixels)")
             if wide == 0 and balloon(pictures[frame]) > 500:    # (the cry's own picture: the game's count of them ends at 1 either way)
                 problems.append(f"frame {frame}: someone's cry is on the screen")
+            # (the background under the players' boxes is our blocks'; all black only between the two areas)
+            drawn = our_pixels(pictures[frame][64:224], DOJO if custom_id == 102 else SNOW)
+            if scene == 4 and drill == 0 and pictures[frame].any() and drawn < 0.7:
+                problems.append(f"frame {frame}, area {area}: only {drawn:.0%} of the background is the stage's own")
             if area == 1:
                 apartment += 1
                 if camera != 1056:
@@ -364,6 +383,11 @@ def check(runs, work):
     white = int((idle_shown[9400][120:224] == 255).all(axis=2).sum())
     if white < 300:
         failures.append(f"Tora is not drawn (frame 9400: {white} white pixels)")
+
+    # the drill's end draws the landed pod and the apartment about it into our room; our map is drawn over them again
+    wall = our_pixels(idle_shown[9400][70:135, 180:250], SNOW)
+    if wall < 0.9:
+        failures.append(f"after the drill, only {wall:.0%} of the pod's place is our room again")
 
     # two players: player 2 joins in the turtle choice (attack), both walk right and attack
     pair, _ = runs["two"].result()

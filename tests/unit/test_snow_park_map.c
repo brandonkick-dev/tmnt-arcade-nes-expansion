@@ -1,63 +1,64 @@
-/* Tests for the Snow Park map builder. Exits non-zero on any failure. */
+/* Tests for the Snow Park maps. Exits non-zero on any failure. */
 #include <stdint.h>
 #include <stdio.h>
 #include "snow_park_map.h"
 
 static int failed = 0;
 
-static void check(int got, int expected, const char *msg, int row, int col)
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); failed++; } } while (0)
+
+static uint8_t blocks[SNOW_BLOCKS * STAGE_BLOCK_BYTES];
+static uint8_t corridor[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 2];
+static uint8_t room[STAGE_MAP_ROWS * STAGE_ROOM_COLS * 2];
+
+/* The block a map's cell holds; -1 if its entry is no block's offset */
+static int at(const uint8_t *map, unsigned cols, unsigned col, unsigned row)
 {
-    if (got != expected) {
-        printf("FAIL: %s row %d col %d (got 0x%X, expected 0x%X)\n", msg, row, col,
-               (unsigned)got, (unsigned)expected);
-        failed++;
-    }
-}
+    const unsigned entry = (unsigned)((map[(row * cols + col) * 2] << 8) | map[(row * cols + col) * 2 + 1]);
 
-static void test_blocks(void)
-{
-    static uint8_t blocks[SNOW_MAP_ROWS * SNOW_BLOCK_BYTES];
-    static uint8_t floor_cells[SNOW_MAP_ROWS][16];
-    static const int rows[] = { 0, 1, 31 };
-
-    for (int r = 0; r < SNOW_MAP_ROWS; r++) {
-        for (int i = 0; i < 16; i++) {
-            floor_cells[r][i] = (uint8_t)(r * 7 + i);
-        }
-    }
-    snow_map_build_blocks(blocks, (const uint8_t (*)[16])floor_cells);
-
-    for (int n = 0; n < 3; n++) {
-        int r = rows[n];
-        const uint8_t *block = &blocks[r * SNOW_BLOCK_BYTES];
-        check(block[0], SNOW_BLOCK_ATTR, "attribute", r, 0);
-        for (int i = 0; i < 16; i++) {
-            check(block[1 + i], (uint8_t)(r * 7 + i), "floor cell", r, i);
-            check(block[17 + i], (r & 1) * 16 + i, "tile code", r, i);
-        }
-    }
-}
-
-static void test_map(void)
-{
-    static uint8_t map[SNOW_MAP_ROWS * SNOW_MAP_WIDTH];
-
-    snow_map_build_map(map);
-
-    /* Every cell holds the big-endian value row * SNOW_BLOCK_BYTES.
-       This covers (0,0), (31,95) and everything between. */
-    for (int r = 0; r < SNOW_MAP_ROWS; r++) {
-        for (int c = 0; c < SNOW_MAP_COLS; c++) {
-            const uint8_t *cell = &map[r * SNOW_MAP_WIDTH + c * 2];
-            check((cell[0] << 8) | cell[1], r * SNOW_BLOCK_BYTES, "map cell", r, c);
-        }
-    }
+    return entry % STAGE_BLOCK_BYTES == 0 && entry / STAGE_BLOCK_BYTES < SNOW_BLOCKS
+        ? (int)(entry / STAGE_BLOCK_BYTES) : -1;
 }
 
 int main(void)
 {
-    test_blocks();
-    test_map();
+    CHECK(SNOW_BLOCKS <= STAGE_BLOCKS_MAX);
+    snow_map_build_blocks(blocks);
+    for (unsigned k = 0; k < SNOW_BLOCKS; k++) {
+        const uint8_t *block = &blocks[k * STAGE_BLOCK_BYTES];
+
+        /* the attribute's page and the low bytes name the block's 16 tiles from 0x0800 */
+        CHECK(block[0] == 0xE4 + k / 16);
+        for (unsigned i = 0; i < 16; i++)
+            CHECK((unsigned)(0x0800 + (block[0] & 3) * 256 + block[1 + i]) == STAGE_MAP_FIRST_TILE + k * 16 + i);
+    }
+
+    snow_map_build_corridor(corridor);
+    snow_map_build_room(room);
+    for (unsigned row = 0; row < STAGE_MAP_ROWS; row++) {
+        for (unsigned col = 0; col < STAGE_CORRIDOR_COLS; col++)
+            CHECK(at(corridor, STAGE_CORRIDOR_COLS, col, row) >= 0);
+        for (unsigned col = 0; col < STAGE_ROOM_COLS; col++)
+            CHECK(at(room, STAGE_ROOM_COLS, col, row) >= 0);
+    }
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 0) == SNOW_STEPS);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 3) == SNOW_BANK);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 7) == SNOW_SKY);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 3, 6) == SNOW_TREE);        /* a tree's top left, and its bottom right */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 4, 3) == SNOW_TREE + 7);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 41, 5) == SNOW_GATE);       /* the exit, in the side wall */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 42, 3) == SNOW_GATE + 5);
+    /* the right wall's floor edge: a column further right each row down */
+    for (unsigned row = 0; row < 3; row++) {
+        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 41 + 2 - row, row) == SNOW_RIGHT_A);
+        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 42 + 2 - row, row) == SNOW_RIGHT_B);
+        CHECK(at(room, STAGE_ROOM_COLS, 12 + 2 - row, row) == SNOW_RIGHT_A);
+        CHECK(at(room, STAGE_ROOM_COLS, 3 - (2 - row), row) == SNOW_LEFT);
+    }
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 47, 0) == SNOW_SIDE);
+    CHECK(at(room, STAGE_ROOM_COLS, 0, 0) == SNOW_SIDE);
+    CHECK(at(room, STAGE_ROOM_COLS, 5, 4) == SNOW_FOUNTAIN);
+
     if (failed) {
         printf("%d assertion(s) failed!\n", failed);
         return 1;
