@@ -8,7 +8,7 @@ frame against MAME in state, picture and sound. Two games come out of it:
 - **TMNT Arcade**: the arcade game as it is: coins, the test mode, four players.
 - **TMNT**: the console version, the arcade game made for playing at home.
 
-# Expansion
+# NES Expansion
 
 The fork of this project brings to life a childhood dream. To witness the amazing additional content of the NES port (TMNT 2: The Arcade Game)
 including the snowy park stage and the ninja dojo! I've always wanted to see this additional content, but running on the arcade games engine.
