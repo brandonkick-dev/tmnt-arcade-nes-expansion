@@ -61,7 +61,8 @@ WIDE_BOSS_FRAME = 8500     # Tora is in, the turtle idle since 7000
 BOSS_MUSIC = 100           # 0x64, the game's own for a boss
 
 
-def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False, wide=None):
+def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False, wide=None,
+        playtest=False):
     out = os.path.join(work, name)
     os.makedirs(out, exist_ok=True)
     cmd = [headless, "--assets", assets, "--actions", os.path.join(source, "tests", actions),
@@ -71,7 +72,10 @@ def run(headless, assets, source, work, name, actions, frames, dumps, script=Non
         cmd += ["--wide", str(wide)]
     if hashes:    # (the state and the picture of every frame, to compare two runs)
         cmd += ["--hashes", os.path.join(out, "state.hashes"), "--video-hashes", os.path.join(out, "video.hashes")]
-    done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    env = {key: value for key, value in os.environ.items() if key != "TMNT_PLAYTEST"}    # (not the caller's own)
+    if playtest:
+        env["TMNT_PLAYTEST"] = "1"
+    done = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=env)
     if done.returncode != 0:
         print(f"{name}: the headless game exited {done.returncode}\n{done.stderr[-2000:]}")
         sys.exit(1)
@@ -136,6 +140,8 @@ def start_runs(pool, headless, assets, source, work):
     play("shogun", "custom/dojo.actions", SHOGUN_DUMPS[-1] + 10, SHOGUN_DUMPS, made["idle_dojo"])
     for wide, name in ((None, "dojo_corridor"), (3, "dojo_corridor_wide")):
         play(name, "custom/dojo.actions", 7710, CORRIDOR_DUMPS + DOJO_LATER, made["corridor_dojo"], wide=wide)
+    runs["playtest"] = pool.submit(run, headless, assets, source, work, "playtest", "custom/stage.actions", 7110,
+                                   CORRIDOR_DUMPS, made["corridor"], playtest=True)
     play("after", "custom/after_stage.actions", 3350, [3300])
     play("fresh", "custom/fresh.actions", 3350, [3300])
     play("dojo_after", "custom/dojo_after.actions", 3350, [3300])
@@ -216,6 +222,13 @@ def check(runs, work):
         if apartment == 0:
             problems.append("the apartment (area 1) was never reached")
         failures.extend(f"{where}, {problem}" for problem in problems[:6])
+
+    # TMNT_PLAYTEST=1: each wave one enemy, the three still holding the camera, and the apartment reached
+    short, _ = runs["playtest"].result()
+    waves = [(int(f.group(1)), int(f.group(2)), int(f.group(3))) for f in
+             (re.search(r"area (\d+), .*park wave (\d) alive (\d+) ", short.get(n, "")) for n in CORRIDOR_DUMPS) if f]
+    if any(alive > 1 for _, _, alive in waves) or not any(area == 1 and wave == 3 for area, wave, _ in waves):
+        failures.append(f"with TMNT_PLAYTEST=1: not one enemy a wave into the apartment: {waves[:12]}")
 
     quit_seen, quit_shown = runs["corridor"].result()
     first, first_shown = runs["fresh_first"].result()

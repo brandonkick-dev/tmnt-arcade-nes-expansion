@@ -16,6 +16,8 @@
 #include "game.h"
 #include "tmnt/machine.h"
 
+#include <stdlib.h>
+
 #define SCENE_PLAY              4u       /* the game's scene of its play */
 #define LAST_FOOT_SOLDIER_KIND  0x0Du    /* the spawn lists' kinds up to this are Foot soldiers */
 #define SPAWN_LIST_END          0xFFFFu
@@ -187,6 +189,15 @@ static void end_room(const custom_stage_ops *ops)
 	custom_boss_update(boss_in);
 }
 
+/* For playtests: with TMNT_PLAYTEST=1 in the environment a wave is one enemy, to get to the rest of a stage quickly. Off
+   by default; the stages' own counts (custom/stages/) are untouched */
+static bool playtest(void)
+{
+	const char *value = getenv("TMNT_PLAYTEST");
+
+	return value != NULL && value[0] == '1' && value[1] == '\0';
+}
+
 /* spawn_enemies, before the game's: the waves. The camera is how far layer B has scrolled; reaching a wave's trigger
    starts it, and the scroll is held (turtle_run_all's limit) until its enemies are all defeated */
 void custom_glue_spawn(void)
@@ -213,6 +224,9 @@ void custom_glue_spawn(void)
 	wave = ops->wave_step((int32_t)(LAYER(LAYER_B)->x - origin));
 	if (wave != 0u)
 	{
+		if (playtest())
+			while (ops->enemies_alive() > 1u)
+				ops->enemy_defeated();
 		if (soldier_record == 0)    /* (a list with no Foot soldier: the wave is over as it starts) */
 			while (ops->enemies_alive() > 0)
 				ops->enemy_defeated();
