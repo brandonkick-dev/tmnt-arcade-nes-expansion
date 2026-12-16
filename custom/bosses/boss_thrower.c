@@ -39,6 +39,7 @@ static void drop_ice(boss_thrower *t)
     t->ice_y = t->pos_y;
     t->ice_height = ICE_DROP_HEIGHT;
     t->ice_vel_x = 0;
+    t->ball_wait = THROWER_BALL_EVERY;
 }
 
 /* A thrown ball flies on until it is past the arena. (The margin is added to the ball, not to the arena's ends,
@@ -60,6 +61,7 @@ void thrower_init(boss_thrower *t, fx_t x, fx_t y)
     t->max_x = t->max_y = INT32_MAX;
     t->timer = 0;
     t->swipe_wait = 0;
+    t->ball_wait = THROWER_BALL_EVERY;
     t->mode = THROWER_IDLE;
     t->health = THROWER_MAX_HEALTH;
     t->hits_taken = 0;
@@ -82,7 +84,16 @@ void thrower_update(boss_thrower *t, fx_t target_x, fx_t target_y)
     t->timer++;
     if (t->swipe_wait > 0)
         t->swipe_wait--;
+    if (t->ball_wait > 0)
+        t->ball_wait--;
     fly_ice(t);
+
+    /* a ball that is due comes before a swipe or a step */
+    if ((t->mode == THROWER_IDLE || t->mode == THROWER_WALK) && t->ball_wait == 0 && t->ice == ICE_NONE) {
+        set_mode(t, THROWER_CATCH);
+        drop_ice(t);
+        return;
+    }
 
     switch (t->mode) {
     case THROWER_IDLE:

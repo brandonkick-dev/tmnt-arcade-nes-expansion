@@ -1,7 +1,8 @@
 # tmnt_console_headless --script, with tests/console/snow_park.txt: player 1 (Leonardo, the turtle choice's first)
-# walks right and attacks every 30 frames from 1400 to 8480: in the Snow stage three waves of Foot soldiers, the
-# apartment and Tora, out of the drill, beaten by about frame 8370; the game ends on the menu (about frame 8490), where
-# an attack more would start a game, so there is none (tests/custom/check_stage.py)
+# walks right and attacks every 30 frames from 1400: in the Snow stage three waves of Foot soldiers, the apartment and Tora,
+# out of the drill. From frame 7700 the controls were recorded from a player that reacts to him (keeps his row, faces him,
+# attacks in reach): he is beaten about frame 9930 and the game ends on the menu (about frame 10060), where an attack more
+# would start a game, so there is none (tests/custom/check_stage.py)
 900 press jump1 2
 1300 hold right1
 1400 press attack1 2
@@ -214,30 +215,158 @@
 7610 press attack1 2
 7640 press attack1 2
 7670 press attack1 2
-7700 press attack1 2
-7730 press attack1 2
-7760 press attack1 2
-7790 press attack1 2
-7820 press attack1 2
-7850 press attack1 2
-7880 press attack1 2
-7910 press attack1 2
-7940 press attack1 2
-7970 press attack1 2
-8000 press attack1 2
-8030 press attack1 2
-8060 press attack1 2
-8090 press attack1 2
-8120 press attack1 2
-8150 press attack1 2
-8180 press attack1 2
-8210 press attack1 2
-8240 press attack1 2
-8270 press attack1 2
-8300 press attack1 2
-8330 press attack1 2
-8360 press attack1 2
-8390 press attack1 2
-8420 press attack1 2
-8450 press attack1 2
-8480 press attack1 2
+7700 release right1
+7700 hold right1
+7798 release right1
+7800 hold attack1
+7802 release attack1
+7826 hold attack1
+7828 release attack1
+7852 hold attack1
+7854 release attack1
+7878 hold attack1
+7880 release attack1
+7904 hold attack1
+7906 release attack1
+7926 hold right1
+8009 hold attack1
+8010 release attack1
+8092 release right1
+8112 hold attack1
+8114 release attack1
+8138 hold attack1
+8140 release attack1
+8164 hold attack1
+8166 release attack1
+8190 hold attack1
+8192 release attack1
+8216 hold attack1
+8218 release attack1
+8225 hold right1
+8294 hold attack1
+8296 release attack1
+8372 hold attack1
+8374 release attack1
+8378 release right1
+8398 hold attack1
+8400 release attack1
+8424 hold attack1
+8426 release attack1
+8450 hold attack1
+8452 release attack1
+8476 hold attack1
+8478 release attack1
+8502 hold attack1
+8504 release attack1
+8525 hold right1
+8528 hold attack1
+8530 release attack1
+8554 hold attack1
+8556 release attack1
+8580 hold attack1
+8582 release attack1
+8589 release right1
+8606 hold attack1
+8608 release attack1
+8632 hold attack1
+8634 release attack1
+8658 hold attack1
+8660 release attack1
+8684 hold attack1
+8686 release attack1
+8710 hold attack1
+8712 release attack1
+8736 hold attack1
+8738 release attack1
+8762 hold attack1
+8764 release attack1
+8788 hold attack1
+8790 release attack1
+8814 hold attack1
+8816 release attack1
+8840 hold attack1
+8842 release attack1
+8866 hold attack1
+8868 release attack1
+8892 hold attack1
+8894 release attack1
+8918 hold attack1
+8920 release attack1
+8944 hold attack1
+8946 release attack1
+8970 hold attack1
+8972 release attack1
+8996 hold attack1
+8998 release attack1
+9022 hold attack1
+9024 release attack1
+9048 hold attack1
+9050 release attack1
+9074 hold attack1
+9076 release attack1
+9100 hold attack1
+9102 release attack1
+9126 hold attack1
+9128 release attack1
+9152 hold attack1
+9154 release attack1
+9178 hold attack1
+9180 release attack1
+9204 hold attack1
+9206 release attack1
+9230 hold attack1
+9232 release attack1
+9256 hold attack1
+9258 release attack1
+9282 hold attack1
+9284 release attack1
+9308 hold attack1
+9310 release attack1
+9334 hold attack1
+9336 release attack1
+9360 hold attack1
+9362 release attack1
+9386 hold attack1
+9388 release attack1
+9412 hold attack1
+9414 release attack1
+9438 hold attack1
+9440 release attack1
+9464 hold attack1
+9466 release attack1
+9490 hold attack1
+9492 release attack1
+9516 hold attack1
+9518 release attack1
+9542 hold attack1
+9544 release attack1
+9568 hold attack1
+9570 release attack1
+9594 hold attack1
+9596 release attack1
+9620 hold attack1
+9622 release attack1
+9646 hold attack1
+9648 release attack1
+9672 hold attack1
+9674 release attack1
+9698 hold attack1
+9700 release attack1
+9724 hold attack1
+9726 release attack1
+9750 hold attack1
+9752 release attack1
+9776 hold attack1
+9778 release attack1
+9802 hold attack1
+9804 release attack1
+9828 hold attack1
+9830 release attack1
+9854 hold attack1
+9856 release attack1
+9880 hold attack1
+9882 release attack1
+9906 hold attack1
+9908 release attack1
+9932 hold attack1
+9934 release attack1

@@ -1,14 +1,14 @@
 /*
  * The custom stage's boss on the screen (Bolt 02, SPIKE_02_BOSS.md): Tora, out of the drill in SNOWY CENTRAL PARK's end room.
  *
- *    Tora is no engine object: custom/bosses/boss_tora.c holds his state (a static struct) and moves him a frame at a
+ *    Tora is no engine object: custom/bosses/boss_thrower.c holds his state (a static struct) and moves him a frame at a
  *    time; this file puts him in the game's world. Each spawn_enemies frame he is updated toward the nearest live turtle
  *    (custom_glue_spawn), and at the end of draw_sprites his picture is written into free sprite entries
  *    (custom_boss_draw: his pose's cells are the art custom_art.c loaded, bank 8). He keeps the engine's world
  *    coordinates (the objects' x and y, 24.8); a live turtle's screen position gives his.
  *
  *    The hits both ways are ours too (custom_boss_hits, before the game draws): the turtles' attack frames against his
- *    body, and his leap and breath against theirs, by custom/entities/hitbox.c, the game's own formula; a turtle he
+ *    body, and his swipe and ball of ice against theirs, by custom/entities/hitbox.c, the game's own formula; a turtle he
  *    hits is put into its hit routine as check_attacks puts one. When he is defeated the game ends and the console
  *    returns to its menu (custom_boss_leave).
  *
@@ -17,7 +17,7 @@
  */
 #include "console_internal.h"
 
-#include "bosses/boss_tora.h"
+#include "bosses/boss_thrower.h"
 #include "bosses/tora_sprite.h"
 #include "entities/hitbox.h"
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
@@ -40,34 +40,34 @@
 #define ARENA_RIGHT         CUSTOM_ARENA_RIGHT
 #define START_X             0x16800                      /* (the drill's door: where the game lets Rocksteady out) */
 
-#define BODY_HALF_WIDTH     24       /* Tora's body */
+#define BODY_HALF_WIDTH     20       /* Tora's body */
 #define BODY_HEIGHT         56
 #define BODY_DEPTH          8
-#define LEAP_DANGER_HEIGHT  32       /* his leap hurts while he falls below this */
 #define DEFEATED_FRAMES     CUSTOM_DEFEATED_FRAMES
+#define WALK_POSE_FRAMES    8        /* each of the two walking pictures */
 #define TURTLE_HIT_FLAG     8u       /* a turtle's attack that landed */
 #define TURTLE_HITTABLE     2u
 #define TURTLE_ATTACKING    4u
 #define TURTLE_FACING_LEFT  0x40u
 #define HIT_ROUTINE         4u       /* a turtle's hit routine */
-#define LEAP_DAMAGE        3         /* of a turtle's 3 per bar */
-#define BREATH_DAMAGE      1
-#define LEAP_REACTION      4u        /* knocked down */
-#define BREATH_REACTION    2u        /* a stagger */
+#define SWIPE_DAMAGE       3         /* of a turtle's 3 per bar */
+#define BALL_DAMAGE        2
+#define SWIPE_REACTION     4u        /* knocked down */
+#define BALL_REACTION      4u
 #define ATTACKER_OBJECT    49u       /* the object turtle_hit reads its hit sound from (an unused slot's) */
 #define KNOCK_RIGHT        0x80u     /* the hit's top bit set throws the turtle right, clear left, whichever way it faces (turtle_hit) */
 
-static boss_tora tora;
+static boss_thrower tora;
 static bool present;
 static unsigned defeated_frames;
-static unsigned leap_hurts, breath_hurts;    /* the hits of his that landed, for the test (custom_boss_describe) */
+static unsigned swipe_hurts, ball_hurts;    /* the hits of his that landed, for the test (custom_boss_describe) */
 
 static void tora_boss_reset(void)
 {
 	present = false;
 	defeated_frames = 0;
-	leap_hurts = 0;
-	breath_hurts = 0;
+	swipe_hurts = 0;
+	ball_hurts = 0;
 }
 
 /* The nearest live turtle to 'x' (24.8): its object, or 0 */
@@ -105,7 +105,8 @@ uint32_t custom_reference_turtle(fx_t x)
 }
 
 /* Called as each spawn_enemies frame of the custom stage's end room runs: Tora comes in once 'ready' (the drill has let
-   its boss in: custom_glue.c), on the nearest turtle's row, then moves toward the nearest turtle */
+   its boss in: custom_glue.c), on the nearest turtle's row, then goes for the nearest turtle. With none alive he waits
+   (his own place given as the target would be in reach, and he would swipe at nothing) */
 static void tora_boss_update(bool ready)
 {
 	uint32_t turtle;
@@ -117,12 +118,13 @@ static void tora_boss_update(bool ready)
 		return;    /* (no turtle alive to come in on) */
 	if (!present)
 	{
-		tora_init(&tora, (fx_t)START_X, (fx_t)OBJECT(turtle)->y);
-		tora_set_arena(&tora, (fx_t)ARENA_LEFT, (fx_t)ARENA_RIGHT);
+		thrower_init(&tora, (fx_t)START_X, (fx_t)OBJECT(turtle)->y);
+		thrower_set_arena(&tora, (fx_t)ARENA_LEFT, (fx_t)ARENA_RIGHT, (fx_t)CUSTOM_ARENA_FRONT, (fx_t)CUSTOM_ARENA_BACK);
 		present = true;
 	}
-	tora_update(&tora, turtle != 0 ? (fx_t)OBJECT(turtle)->x : (fx_t)tora.pos_x);    /* (none alive: he stays) */
-	if (tora.mode == TORA_DEFEATED)
+	if (turtle != 0)
+		thrower_update(&tora, (fx_t)OBJECT(turtle)->x, (fx_t)OBJECT(turtle)->y);
+	if (tora.mode == THROWER_DEFEATED)
 		defeated_frames++;
 }
 
@@ -160,14 +162,28 @@ unsigned custom_put_picture(unsigned from, uint32_t turtle, fx_t x, fx_t y, fx_t
 	return entry + 1u;
 }
 
-/* Tora's picture */
-static unsigned put_picture(unsigned from, uint32_t turtle, fx_t x, fx_t height, uint8_t pose)
+/* His picture's pose: the old leap's is his catch, the old breath's his swipe and throw */
+static uint8_t pose(void)
 {
-	return custom_put_picture(from, turtle, x, (fx_t)tora.pos_y, height, pose, TORA_FIRST_CELL, TORA_SPRITE_BANK,
-		tora.facing == 1);
+	switch (tora.mode)
+	{
+	case THROWER_WALK:
+		return (tora.timer / WALK_POSE_FRAMES) % 2u == 0u ? TORA_POSE_WALK_A : TORA_POSE_WALK_B;
+	case THROWER_SWIPE:
+	case THROWER_THROW:
+		return TORA_POSE_BREATH;
+	case THROWER_CATCH:
+		return TORA_POSE_LEAP;
+	case THROWER_HURT:
+		return TORA_POSE_HURT;
+	case THROWER_DEFEATED:
+		return TORA_POSE_DOWN;
+	default:
+		return TORA_POSE_IDLE;
+	}
 }
 
-/* The end of draw_sprites: Tora, and his breath while it is live */
+/* The end of draw_sprites: Tora, and his ball of ice while there is one */
 static void tora_boss_draw(void)
 {
 	uint32_t turtle;
@@ -176,15 +192,11 @@ static void tora_boss_draw(void)
 	if (!present || !custom_glue_active())
 		return;
 	turtle = custom_reference_turtle((fx_t)tora.pos_x);
-	next = put_picture(0, turtle, (fx_t)tora.pos_x, (fx_t)tora.pos_height, tora_pose(&tora));
-	if (tora.breath_live && next < SPRITE_ENTRIES)
-		put_picture(next, turtle, (fx_t)tora.breath_x, (fx_t)tora.pos_height, TORA_POSE_PUFF);
-}
-
-/* Tora's world position on the screen */
-static void screen_position(uint32_t turtle, fx_t x, int *screen_x, int *screen_y)
-{
-	custom_screen_position(turtle, x, (fx_t)tora.pos_y, screen_x, screen_y);
+	next = custom_put_picture(0, turtle, (fx_t)tora.pos_x, (fx_t)tora.pos_y, 0, pose(), TORA_FIRST_CELL,
+		TORA_SPRITE_BANK, tora.facing == 1);
+	if (tora.ice != ICE_NONE && next < SPRITE_ENTRIES)
+		custom_put_picture(next, turtle, (fx_t)tora.ice_x, (fx_t)tora.ice_y, (fx_t)tora.ice_height, TORA_POSE_PUFF,
+			TORA_FIRST_CELL, TORA_SPRITE_BANK, false);
 }
 
 /* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health. Shared: a
@@ -263,27 +275,12 @@ void custom_turtles_hit_boss(int screen_x, int screen_y, int height, hit_body bo
 	}
 }
 
-/* Tora's attacks on a turtle: counted for the test */
-static void attack_turtles(hit_attack attack, fx_t x, uint8_t reaction, uint8_t damage, uint32_t reference)
-{
-	int screen_x, screen_y;
-
-	screen_position(reference, x, &screen_x, &screen_y);
-	if (custom_attack_turtles(attack, false, screen_x, screen_y, (int)(tora.pos_height >> 8), reaction, damage))
-	{
-		if (reaction == LEAP_REACTION)
-			leap_hurts++;
-		else
-			breath_hurts++;
-	}
-}
-
 static bool tora_hit_by(uint8_t damage)
 {
-	return tora_take_hit(&tora, damage);
+	return thrower_take_hit(&tora, damage);
 }
 
-/* Before draw_sprites (SPIKE_02_BOSS "Hit detection"): the turtles' attacks on Tora, and his on them */
+/* Before draw_sprites (SPIKE_04_BOSSES "For the glue"): the turtles' attacks on Tora, and his swipe and ball on them */
 static void tora_boss_hits(void)
 {
 	uint32_t reference;
@@ -293,21 +290,25 @@ static void tora_boss_hits(void)
 	if (!present || !custom_glue_active())
 		return;
 	reference = custom_reference_turtle((fx_t)tora.pos_x);
-	screen_position(reference, (fx_t)tora.pos_x, &screen_x, &screen_y);
-	custom_turtles_hit_boss(screen_x, screen_y, (int)(tora.pos_height >> 8), body, tora_hit_by);
-	if (tora.mode == TORA_DEFEATED)
-		return;
-	if (tora.mode == TORA_LEAP_ATTACK && tora.vel_height < 0 && tora.pos_height < (fx_t)(LEAP_DANGER_HEIGHT << 8))
+	custom_screen_position(reference, (fx_t)tora.pos_x, (fx_t)tora.pos_y, &screen_x, &screen_y);
+	custom_turtles_hit_boss(screen_x, screen_y, 0, body, tora_hit_by);
+	if (thrower_swipe_live(&tora))
 	{
-		const hit_attack leap = { 0, 0, 24, 32, 12 };
+		const hit_attack swipe = { 32, 8, 28, 40, 12 };
 
-		attack_turtles(leap, (fx_t)tora.pos_x, LEAP_REACTION, LEAP_DAMAGE, reference);
+		if (custom_attack_turtles(swipe, tora.facing < 0, screen_x, screen_y, 0, SWIPE_REACTION, SWIPE_DAMAGE))
+			swipe_hurts++;
 	}
-	if (tora.breath_live)
+	if (thrower_ice_live(&tora))    /* (falling or flying, where it is) */
 	{
-		const hit_attack breath = { 0, 24, 12, 16, 12 };
+		const hit_attack ball = { 0, 0, 12, 16, 12 };
 
-		attack_turtles(breath, (fx_t)tora.breath_x, BREATH_REACTION, BREATH_DAMAGE, reference);
+		custom_screen_position(reference, (fx_t)tora.ice_x, (fx_t)tora.ice_y, &screen_x, &screen_y);
+		if (custom_attack_turtles(ball, false, screen_x, screen_y, (int)(tora.ice_height >> 8), BALL_REACTION, BALL_DAMAGE))
+		{
+			thrower_ice_struck(&tora);
+			ball_hurts++;
+		}
 	}
 }
 
@@ -323,13 +324,13 @@ static void tora_boss_leave(void)
 	present = false;
 }
 
-/* console_describe's text for a headless run (tests/custom/check_stage.py): Tora's health and mode, and how many
-   turtles his leap and his breath have hurt; nothing before he is in */
+/* console_describe's text for a headless run (tests/custom/check_stage.py): Tora's health and mode, how many turtles his
+   swipe and his ball have hurt, and the ball (thrower_ice, its height); nothing before he is in */
 static void tora_boss_describe(char *text, size_t size)
 {
 	if (present && size > 0)
-		snprintf(text, size, ", tora health %u mode %u, hurt by leap %u breath %u", (unsigned)tora.health,
-			(unsigned)tora.mode, leap_hurts, breath_hurts);
+		snprintf(text, size, ", tora health %u mode %u, hurt by swipe %u ball %u, ice %u at %d", (unsigned)tora.health,
+			(unsigned)tora.mode, swipe_hurts, ball_hurts, (unsigned)tora.ice, (int)(tora.ice_height >> 8));
 	else if (size > 0)
 		text[0] = '\0';
 }

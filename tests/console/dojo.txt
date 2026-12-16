@@ -1,5 +1,5 @@
 # tmnt_console_headless --actions: the menu's HIGH-TECH DOJO (the last line: UP wraps to it) and its turtle choice.
-# Run with --script tests/console/dojo_play.txt --frames 9800: the stage to Shogun's defeat and back on the menu
+# Run with --script tests/console/dojo_play.txt --frames 11400: the stage to Shogun's defeat and back on the menu
 200 accept
 500 up
 510 accept

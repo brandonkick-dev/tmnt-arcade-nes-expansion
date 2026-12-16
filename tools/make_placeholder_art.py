@@ -457,37 +457,14 @@ def create_tora_down() -> Image.Image:
 
 
 def create_tora_puff() -> Image.Image:
-    """Create tora_puff - ice breath (puffed out)."""
+    """Create tora_puff - the ball of ice: round, resting on the picture's bottom (its height in the game)."""
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    head_x = 32
-    head_y = 30
-
-    draw.ellipse([head_x - 18, head_y - 4, head_x + 18, head_y + 14], fill=TORA_WHITE)
-
-    left_eye_rect = [head_x - 6, head_y + 8, head_x + 6, head_y + 14]
-    right_eye_rect = [head_x + 6, head_y + 8, head_x + 16, head_y + 14]
-    draw.ellipse(left_eye_rect, fill=TORA_EYE)
-    draw.ellipse(right_eye_rect, fill=TORA_EYE)
-
-    body_left = head_x - 12
-    body_top = head_y + 14
-    draw.rectangle([body_left, body_top, body_left + 30, 64], fill=TORA_WHITE)
-    draw.rectangle([head_x + 2, body_top + 12, head_x + 16, 64], fill=TORA_STRIPE_LIGHT)
-
-    left_paw_x = head_x - 14
-    right_paw_x = head_x + 8
-    draw.ellipse([left_paw_x - 8, 54, left_paw_x + 4, 60], fill=TORA_PAWS)
-    draw.ellipse([right_paw_x - 8, 54, right_paw_x + 4, 60], fill=TORA_PAWS)
-
-    tail_points = [
-        (head_x + 16, head_y + 20),
-        (head_x + 20, head_y + 16),
-        (head_x + 24, head_y + 12),
-        (head_x + 28, head_y + 8),
-    ]
-    draw.polygon(tail_points, fill=TORA_TAIL, outline=TORA_TAIL_OUTLINE)
+    draw.ellipse([18, 36, 45, 63], fill=TORA_WHITE, outline=TORA_EYE_HURT, width=2)
+    draw.ellipse([23, 41, 32, 48], fill=TORA_EYE)
+    draw.line([33, 52, 39, 46], fill=TORA_EYE, width=2)
+    draw.line([28, 57, 36, 58], fill=TORA_EYE, width=2)
 
     return img
 
@@ -998,6 +975,19 @@ def sheet(blocks):
 # Main functions
 # ---------------------------------------------------------------------------
 
+def outlined(img: Image.Image) -> Image.Image:
+    """The picture with a dark line round it: white Tora and the ball are lost against the snow without one."""
+    out = img.copy()
+    for y in range(img.height):
+        for x in range(img.width):
+            if img.getpixel((x, y))[3] >= 128:
+                continue
+            around = ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+            if any(0 <= a < img.width and 0 <= b < img.height and img.getpixel((a, b))[3] >= 128 for a, b in around):
+                out.putpixel((x, y), TORA_STRIPE + (255,))
+    return out
+
+
 def generate_all_art(out_dir: str) -> None:
     """Generate all placeholder art and write to out_dir."""
     os.makedirs(out_dir, exist_ok=True)
@@ -1023,7 +1013,7 @@ def generate_all_art(out_dir: str) -> None:
         ("tora_down", tora_down),
         ("tora_puff", tora_puff),
     ]:
-        img.save(os.path.join(out_dir, f"{name}.png"), "PNG")
+        outlined(img).save(os.path.join(out_dir, f"{name}.png"), "PNG")
 
     # Generate Shogun sprites for Dojo
     shogun_idle = create_shogun_idle()

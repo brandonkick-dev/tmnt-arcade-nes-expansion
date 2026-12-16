@@ -278,6 +278,8 @@ void custom_boss_leave(void);    /* between frames: the game ended once the boss
    turtles' screen x (a picture's x less 96), less half a boss's width each side */
 #define CUSTOM_ARENA_LEFT   ((96 + 32) << 8)
 #define CUSTOM_ARENA_RIGHT  ((96 + 320 - 32) << 8)
+#define CUSTOM_ARENA_FRONT  (16 << 8)    /* the end room's floor in depth (the objects' y), measured by walking a turtle */
+#define CUSTOM_ARENA_BACK   (96 << 8)    /* to each side of area 1 */
 #define CUSTOM_DEFEATED_FRAMES 120    /* a boss down this long, the area may end */
 uint32_t custom_closest_live_turtle(int32_t x);    /* the nearest live turtle to x (24.8): its object, or 0 */
 uint32_t custom_reference_turtle(int32_t x);       /* that, or turtle 0 however it is (a boss stays drawn meanwhile) */

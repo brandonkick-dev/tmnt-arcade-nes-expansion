@@ -358,8 +358,31 @@ static int test_hit_while_swiping(void)
     return 0;
 }
 
+/* A target that stays in reach is only swiped at, until a ball is due */
+static int test_ball_due_in_reach(void)
+{
+    boss_thrower t;
+    int frame;
+
+    thrower_init(&t, FX(100), FX(40));
+    thrower_set_arena(&t, FX(0), FX(400), FX(0), FX(96));
+    for (frame = 1; frame < THROWER_BALL_EVERY; frame++) {
+        thrower_update(&t, FX(80), FX(40));
+        CHECK(t.ice == ICE_NONE);
+    }
+    while (t.mode != THROWER_CATCH && frame < THROWER_BALL_EVERY + THROWER_SWIPE_FRAMES + 2) {
+        thrower_update(&t, FX(80), FX(40));
+        frame++;
+    }
+    CHECK(t.mode == THROWER_CATCH);
+    CHECK(t.ice == ICE_FALLING && t.ice_x == t.pos_x);
+    CHECK(t.ball_wait == THROWER_BALL_EVERY);
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(test_ball_due_in_reach() == 0);
     CHECK(test_init() == 0);
     CHECK(test_idle_then_walk() == 0);
     CHECK(test_walk_both_axes() == 0);
