@@ -17,10 +17,14 @@
 
 #include <stdio.h>
 
+#include "tora_art.h"
 #include "dojo_art.h"
 #include "shogun_art.h"
 #include "bosses/shogun_sprite.h"
 
+#define TORA_FIRST_CODE      0x3240u    /* pose p: cells TORA_FIRST_CODE + p * 16 (Bebop's: not in areas 0 and 1) */
+#define TORA_POSES           8u
+#define TORA_PALETTE_FIRST   384u       /* sprite bank 8 */
 #define APRIL_SLOT           47u        /* April's object in areas 0 and 1 (SPIKE_04_HOST) */
 
 /* ---- Stage 101: SNOWY CENTRAL PARK ---- */
@@ -57,6 +61,17 @@ static int32_t park_camera_limit(void)
 	return snow_park_camera_limit(&park);
 }
 
+/* The atlases' frames, one pose each, in tora_pose_id's order (custom/bosses/tora_sprite.h) */
+static const uint16_t *const tora_poses[TORA_POSES] = {
+	tora_art_frame_tora_idle, tora_art_frame_tora_walk_a, tora_art_frame_tora_walk_b, tora_art_frame_tora_leap,
+	tora_art_frame_tora_breath, tora_art_frame_tora_hurt, tora_art_frame_tora_down, tora_art_frame_tora_puff,
+};
+
+static const custom_art_set park_art = {
+	TORA_FIRST_CODE, TORA_POSES, tora_poses, tora_art_cells, tora_art_palette, TORA_PALETTE_FIRST,
+	0, 0, NULL, NULL, NULL, 0,    /* (no background tiles of ours until 4.12) */
+};
+
 /* The burning building's corridor and apartment (areas 0 and 1), quiet: no April (the object in her slot goes) and
    neither her cry nor the turtles'. Run as each of the two areas starts */
 static void park_area_start(void)
@@ -74,9 +89,10 @@ static void park_host_quiet(void)
 /* The glue's own state of the stage, for the test */
 static void park_describe(char *text, size_t size)
 {
-	snprintf(text, size, ", park wave %u alive %u camera %d scene %u strays %u cried %u idle %u drill %d screen %u",
+	snprintf(text, size, ", park wave %u alive %u camera %d scene %u strays %u cried %u idle %u drill %d screen %u music %u",
 		(unsigned)park.next_wave, (unsigned)park.enemies_alive, (int)(park.camera_x >> 8), (unsigned)scene,
-		custom_glue_strays(), (unsigned)balloons_said, (unsigned)hurry_time, (int)(int8_t)drill_arrival, (unsigned)(LAYER(LAYER_B)->x >> 8));
+		custom_glue_strays(), (unsigned)balloons_said, (unsigned)hurry_time, (int)(int8_t)drill_arrival, (unsigned)(LAYER(LAYER_B)->x >> 8),
+		(unsigned)music);
 }
 
 /* ---- Stage 102: HIGH-TECH DOJO (the Technodrome's area 8) ---- */
@@ -204,7 +220,7 @@ static const custom_stage_ops stages[] = {
 		CUSTOM_STAGE_SNOW_PARK,
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
 		NULL, park_host_quiet, NULL, NULL, park_describe,
-		NULL, NULL, NULL,    /* (no art or map of ours until 4.12; its boss comes out of the drill in 4.10) */
+		&park_art, NULL, &tora_boss_ops,    /* (no map of ours until 4.12) */
 		park_area_start,
 	},
 	{

@@ -322,7 +322,7 @@ static void dump_video(void)
 #ifdef TMNT_CONSOLE
 			{
 				console_picture picture = { pixels, TMNT_VIDEO_MAX_WIDTH, left, width - TMNT_VIDEO_WIDTH - left };
-				char text[256];
+				char text[512];    /* (a custom stage's line, with its boss, is over 256) */
 
 				console_overlay(&picture);
 				if (pause_shown)

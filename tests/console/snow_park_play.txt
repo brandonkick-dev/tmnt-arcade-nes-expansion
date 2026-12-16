@@ -1,6 +1,7 @@
 # tmnt_console_headless --script, with tests/console/snow_park.txt: player 1 (Leonardo, the turtle choice's first)
-# walks right and attacks every 30 frames from 1400 to 9700: in the Snow stage three waves of Foot soldiers and the
-# apartment (tests/custom/check_stage.py also plays the Dojo's checks with it)
+# walks right and attacks every 30 frames from 1400 to 8480: in the Snow stage three waves of Foot soldiers, the
+# apartment and Tora, out of the drill, beaten by about frame 8370; the game ends on the menu (about frame 8490), where
+# an attack more would start a game, so there is none (tests/custom/check_stage.py)
 900 press jump1 2
 1300 hold right1
 1400 press attack1 2
@@ -240,44 +241,3 @@
 8420 press attack1 2
 8450 press attack1 2
 8480 press attack1 2
-8510 press attack1 2
-8540 press attack1 2
-8570 press attack1 2
-8600 press attack1 2
-8630 press attack1 2
-8660 press attack1 2
-8690 press attack1 2
-8720 press attack1 2
-8750 press attack1 2
-8780 press attack1 2
-8810 press attack1 2
-8840 press attack1 2
-8870 press attack1 2
-8900 press attack1 2
-8930 press attack1 2
-8960 press attack1 2
-8990 press attack1 2
-9020 press attack1 2
-9050 press attack1 2
-9080 press attack1 2
-9110 press attack1 2
-9140 press attack1 2
-9170 press attack1 2
-9200 press attack1 2
-9230 press attack1 2
-9260 press attack1 2
-9290 press attack1 2
-9320 press attack1 2
-9350 press attack1 2
-9380 press attack1 2
-9410 press attack1 2
-9440 press attack1 2
-9470 press attack1 2
-9500 press attack1 2
-9530 press attack1 2
-9560 press attack1 2
-9590 press attack1 2
-9620 press attack1 2
-9650 press attack1 2
-9680 press attack1 2
-9700 release right1

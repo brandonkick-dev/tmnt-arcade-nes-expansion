@@ -14,16 +14,20 @@
 1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last) is custom stage 101 over areas 0 and 1 (Bolt 04
    Task 4.9): no intro or title card, no fire, no April, no cries, no missiles, nothing from the areas' spawn lists; its
    three waves hold the camera at 256, 576 and 896 (WIDE 0 and 3), which never passes the corridor's 1056, and after the
-   last the game's own walk leads into the apartment (area 1). Its boss comes back with Task 4.10.
+   last the game's own walk leads into the apartment (area 1). There the drill lands and lets out Tora, not Rocksteady
+   (Task 4.10): the area is held, the boss music plays.
 2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
    played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back). And area 0,
    after a quit from the stage's second part, is as in a fresh boot: its walls the same pixels, its fire and cry back.
 
-3. The stage's scripted run, as the committed tests/console/snow_park.txt and snow_park_play.txt play it, into the
-   apartment; run twice: the state and picture hashes are identical.
+3. The stage's scripted run, as the committed tests/console/snow_park.txt and snow_park_play.txt play it: Tora comes in,
+   is beaten, and the game ends on the menu with the stage off. Run twice: the state and picture hashes are identical.
 
-4. Two players: the same stage with a second turtle (it comes in at the turtle choice with its attack button) reaches the
-   apartment too. The camera is slower with two.
+4. Tora's attacks: a turtle that stops attacking before Tora comes in is hurt by his leap and by his breath, and Tora is
+   drawn.
+
+5. Two players: the same stage with a second turtle (it comes in at the turtle choice with its attack button) is as
+   playable: Tora comes in and takes hits, and the game ends on the menu. The camera is slower with two.
 
 The headless games run side by side, one a core (each writes only into its own folder under WORK_DIR), and the checks
 read them afterwards: the test takes about as long as the longest run, not their sum.
@@ -57,6 +61,8 @@ PAIR_LAST = list(range(10480, 10581, 10))
 CORRIDOR_DUMPS = sorted({860, 880, 900, 920, 950, 1000} | set(range(1050, 7101, 150)) | set(range(6780, 7000, 30)))
 FRESH_FRAME = 3900     # area 0 in play with its cry and fire, in fresh_first.actions' run
 QUIT_FRAME = 9400      # the same moment after the stage and a quit, in corridor.actions' run
+WIDE_BOSS_FRAME = 8500     # Tora is in, the turtle idle since 7000
+BOSS_MUSIC = 100           # 0x64, the game's own for a boss
 
 
 def run(headless, assets, source, work, name, actions, frames, dumps, script=None, hashes=False, wide=None):
@@ -94,9 +100,11 @@ def write_scripts(work):
     corridor = alone + every_30(1400, 7000, 1) + ["7000 release right1\n"]    # (into the apartment, then still)
     scripts = {
         "corridor": corridor,
+        "walk": alone + every_30(1400, 9001, 1),    # (the Dojo's waves and panels)
+        "idle": alone + every_30(1400, 7500, 1),    # (attacks only until the drill is landing)
         "idle_dojo": alone + every_30(1400, 8450, 1),    # (attacks only until the Dojo's waves are beaten)
         "pair_dojo": pair + every_30(1400, 10440, 2),
-        "two": pair + every_30(1400, 9000, 2),
+        "two": pair + every_30(1400, 9501, 2),    # (to just before the menu)
     }
     os.makedirs(work, exist_ok=True)
     paths = {}
@@ -119,23 +127,25 @@ def start_runs(pool, headless, assets, source, work):
 
     # (the longest first, so that with few cores they do not end up alone at the end)
     play("corridor", "custom/corridor.actions", QUIT_FRAME + 10, CORRIDOR_DUMPS + [QUIT_FRAME], made["corridor"])
-    play("corridor_wide", "custom/stage.actions", 7110, CORRIDOR_DUMPS, made["corridor"], wide=3)
+    play("corridor_wide", "custom/stage.actions", WIDE_BOSS_FRAME + 10, CORRIDOR_DUMPS + [WIDE_BOSS_FRAME],
+         made["corridor"], wide=3)
     play("fresh_first", "custom/fresh_first.actions", FRESH_FRAME + 10, [FRESH_FRAME])
-    play("two", "custom/stage.actions", 9010, [9000], made["two"])
-    play("fight", "console/snow_park.txt", 9800, [9400], snow_play, True)
-    play("fight2", "console/snow_park.txt", 9800, [9400], snow_play, True)
+    play("two", "custom/stage.actions", 10010, [9000, 10000], made["two"])
+    play("fight", "console/snow_park.txt", 9800, [8000, 9400, 9750], snow_play, True)
+    play("fight2", "console/snow_park.txt", 9800, [8000], snow_play, True)
+    play("idle", "custom/stage.actions", 9410, [9400], made["idle"])
     play("dojo_fight", "console/dojo.txt", 9800, [9000, 9750], dojo_play, True)
     play("dojo_fight2", "console/dojo.txt", 9800, [9000], dojo_play, True)
     play("pair_dojo", "custom/dojo.actions", 10590, [10000] + PAIR_DEFEAT + PAIR_LAST, made["pair_dojo"])
     play("shogun", "custom/dojo.actions", 10510, SHOGUN_DUMPS, made["idle_dojo"])
     for wide in (0, 3):
-        play(f"dojo_waves{wide}", "custom/dojo.actions", 9010, WAVE_DUMPS, snow_play, wide=wide)
+        play(f"dojo_waves{wide}", "custom/dojo.actions", 9010, WAVE_DUMPS, made["walk"], wide=wide)
     play("after", "custom/after_stage.actions", 3350, [3300])
     play("fresh", "custom/fresh.actions", 3350, [3300])
     play("host_after", "custom/dojo_after_host.actions", 3350, [3300])
     play("host_fresh", "custom/fresh_host.actions", 3350, [3300])
     play("dojo_after", "custom/dojo_after.actions", 3350, [3300])
-    play("dojo_panels", "custom/dojo.actions", 2340, [1500] + PANEL_DUMPS, snow_play)
+    play("dojo_panels", "custom/dojo.actions", 2340, [1500] + PANEL_DUMPS, made["walk"])
     play("dojo", "custom/dojo.actions", 1100, [1000])
     return runs
 
@@ -350,7 +360,25 @@ def check(runs, work):
     if not any("page menu" in duo.get(frame, "") and "custom stage" not in duo.get(frame, "") for frame in last):
         failures.append("two players: the game did not end on the menu with the stage off after Shogun")
 
-    # the Snow stage's scripted run (tests/console/snow_park*.txt), twice: the same hashes, and in the apartment
+    # Tora, out of the drill: in the apartment, the area held (the drill said to be arriving still), his music on and none
+    # of the game's objects there (Rocksteady taken out, the drill's pod gone)
+    def boss_in(where, text, hurt):
+        found = park.search(text)
+        health = re.search(r"tora health (\d+)", text)
+        if "custom stage 101" not in text or not found or not health:
+            failures.append(f"{where}: no Tora in the Snow stage: {text or '?'}")
+            return
+        area, scene, strays, drill = (int(found.group(n)) for n in (1, 5, 6, 9))
+        if area != 1 or scene != 4 or drill != 1 or strays != 0 or f"music {BOSS_MUSIC}" not in text:
+            failures.append(f"{where}: not Tora alone in the held apartment with the boss music: {text}")
+        if hurt and int(health.group(1)) >= 48:
+            failures.append(f"{where}: Tora takes no hits: {text}")
+
+    def on_menu(where, text):
+        if "page menu" not in text or "custom stage" in text:
+            failures.append(f"{where}: Tora's defeat did not end the game on the menu with the stage off: {text or '?'}")
+
+    # the Snow stage's scripted run (tests/console/snow_park*.txt), twice: the same hashes
     fight, _ = runs["fight"].result()
     runs["fight2"].result()
     for kind in ("state", "video"):
@@ -358,14 +386,30 @@ def check(runs, work):
                 open(os.path.join(work, "fight2", kind + ".hashes"), "rb") as two:
             if one.read() != two.read():
                 failures.append(f"the Snow stage's run: two runs of the same script have different {kind} hashes")
-    if "custom stage 101" not in fight.get(9400, "") or "area 1" not in fight.get(9400, ""):
-        failures.append("the Snow stage's run: not in the apartment at frame 9400: " + fight.get(9400, "?"))
+    boss_in("the Snow stage's run, frame 8000", fight.get(8000, ""), True)
+    on_menu("the Snow stage's run, frame 9400", fight.get(9400, ""))
+    on_menu("the Snow stage's run, frame 9750", fight.get(9750, ""))
+    wide_seen, _ = runs["corridor_wide"].result()
+    boss_in(f"WIDE 3, frame {WIDE_BOSS_FRAME}", wide_seen.get(WIDE_BOSS_FRAME, ""), False)
 
-    # two players
+    # Tora against an idle turtle, and drawn: his white, on the floor, where nothing else is white
+    idle, idle_shown = runs["idle"].result()
+    text = idle.get(9400, "")
+    boss_in("an idle turtle, frame 9400", text, False)
+    found = re.search(r"hurt by leap (\d+) breath (\d+)", text)
+    leap, breath = (int(found.group(1)), int(found.group(2))) if found else (0, 0)
+    if leap < 1 or breath < 1:
+        failures.append(f"Tora's attacks on an idle turtle by frame 9400: leap {leap}, breath {breath}: " + text)
+    white = int((idle_shown[9400][120:224] == 255).all(axis=2).sum())
+    if white < 300:
+        failures.append(f"Tora is not drawn (frame 9400: {white} white pixels)")
+
+    # two players: player 2 joins in the turtle choice (attack), both walk right and attack
     pair, _ = runs["two"].result()
-    if "slots 1 0 -1 -1" not in pair.get(9000, "") or "custom stage 101" not in pair.get(9000, "") \
-            or "area 1" not in pair.get(9000, ""):
-        failures.append("two players: not both in the apartment at frame 9000: " + pair.get(9000, "?"))
+    if "slots 1 0 -1 -1" not in pair.get(9000, ""):
+        failures.append("two players: not both in the stage at frame 9000: " + pair.get(9000, "?"))
+    boss_in("two players, frame 9000", pair.get(9000, ""), True)
+    on_menu("two players, frame 10000", pair.get(10000, ""))
 
     for failure in failures:
         print("FAIL:", failure)

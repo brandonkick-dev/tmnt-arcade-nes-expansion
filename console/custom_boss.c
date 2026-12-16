@@ -1,5 +1,5 @@
 /*
- * The custom stage's boss on the screen (Bolt 02, SPIKE_02_BOSS.md): Tora, once SNOWY CENTRAL PARK's waves are beaten.
+ * The custom stage's boss on the screen (Bolt 02, SPIKE_02_BOSS.md): Tora, out of the drill in SNOWY CENTRAL PARK's end room.
  *
  *    Tora is no engine object: custom/bosses/boss_tora.c holds his state (a static struct) and moves him a frame at a
  *    time; this file puts him in the game's world. Each spawn_enemies frame he is updated toward the nearest live turtle
@@ -9,8 +9,8 @@
  *
  *    The hits both ways are ours too (custom_boss_hits, before the game draws): the turtles' attack frames against his
  *    body, and his leap and breath against theirs, by custom/entities/hitbox.c, the game's own formula; a turtle he
- *    hits is put into its hit routine as check_attacks puts one. When he is defeated the area is let end (last_segment),
- *    and once it has, the game ends and the console returns to its menu (custom_boss_leave).
+ *    hits is put into its hit routine as check_attacks puts one. When he is defeated the game ends and the console
+ *    returns to its menu (custom_boss_leave).
  *
  *    He does not depth-sort against the turtles (a free entry's priority is whatever it was preset to) and has no
  *    shadow: accepted limits (SPIKE_02_BOSS).
@@ -38,14 +38,14 @@
    whole on it */
 #define ARENA_LEFT          CUSTOM_ARENA_LEFT
 #define ARENA_RIGHT         CUSTOM_ARENA_RIGHT
-#define START_X             (ARENA_RIGHT - (16 << 8))    /* (at the right of the screen) */
+#define START_X             0x16800                      /* (the drill's door: where the game lets Rocksteady out) */
 
 #define BODY_HALF_WIDTH     24       /* Tora's body */
 #define BODY_HEIGHT         56
 #define BODY_DEPTH          8
 #define LEAP_DANGER_HEIGHT  32       /* his leap hurts while he falls below this */
 #define DEFEATED_FRAMES     CUSTOM_DEFEATED_FRAMES
-#define LEAVE_WAIT_FRAMES   900      /* the area's end waited for this long at most before the game is ended anyway */
+#define LEAVE_WAIT_FRAMES   900      /* (Shogun's) the area's end waited for this long at most before the game is ended anyway */
 #define TURTLE_HIT_FLAG     8u       /* a turtle's attack that landed */
 #define TURTLE_HITTABLE     2u
 #define TURTLE_ATTACKING    4u
@@ -61,16 +61,12 @@
 static boss_tora tora;
 static bool present;
 static unsigned defeated_frames;
-static bool area_end_seen;            /* the game has marked the area beaten */
-static unsigned leave_frames;
 static unsigned leap_hurts, breath_hurts;    /* the hits of his that landed, for the test (custom_boss_describe) */
 
 static void tora_boss_reset(void)
 {
 	present = false;
 	defeated_frames = 0;
-	area_end_seen = false;
-	leave_frames = 0;
 	leap_hurts = 0;
 	breath_hurts = 0;
 }
@@ -109,8 +105,8 @@ uint32_t custom_reference_turtle(fx_t x)
 	return live != 0 ? live : OBJECT_ADDRESS(0);
 }
 
-/* Called as each spawn_enemies frame of the custom stage's play runs: Tora comes in once 'ready' (the waves beaten and
-   the camera at its end), then moves toward the nearest turtle */
+/* Called as each spawn_enemies frame of the custom stage's end room runs: Tora comes in once 'ready' (the drill has let
+   its boss in: custom_glue.c), on the nearest turtle's row, then moves toward the nearest turtle */
 static void tora_boss_update(bool ready)
 {
 	uint32_t turtle;
@@ -127,8 +123,8 @@ static void tora_boss_update(bool ready)
 		present = true;
 	}
 	tora_update(&tora, turtle != 0 ? (fx_t)OBJECT(turtle)->x : (fx_t)tora.pos_x);    /* (none alive: he stays) */
-	if (tora.mode == TORA_DEFEATED && ++defeated_frames >= DEFEATED_FRAMES)
-		last_segment = 0xFFu;    /* (the street's area clear, check_cleared_street, ends the area with no enemy left) */
+	if (tora.mode == TORA_DEFEATED)
+		defeated_frames++;
 }
 
 /* The first sprite entry from 'from' that is not in use, or SPRITE_ENTRIES */
@@ -332,15 +328,16 @@ static void tora_boss_hits(void)
 	}
 }
 
-/* Each frame, between the game's frames (console_controls): once the area Tora's defeat opened has ended, the game
-   ends and the console returns to its menu (console_quit_game; its game over stops the stage and restores the art) */
+/* Each frame, between the game's frames (console_controls): once Tora has been down long enough the game ends and the
+   console returns to its menu (console_quit_game; its game over stops the stage and restores the art). The apartment is
+   not let end: the game would go on to April's kidnap */
 static void tora_boss_leave(void)
 {
 	if (!present || custom_stage_current() == NULL || game_state != GAME_STATE_GAME
 		|| defeated_frames < DEFEATED_FRAMES)
 		return;
-	if (custom_leave_step(&area_end_seen, &leave_frames))
-		present = false;
+	console_quit_game();
+	present = false;
 }
 
 /* console_describe's text for a headless run (tests/custom/check_stage.py): Tora's health and mode, and how many

@@ -24,6 +24,9 @@
 #define OBJECT_SLOTS            50u
 #define TURTLE_OBJECTS          4u
 #define IDLE_OBJECT_SLOT        40u      /* an object of kind 0 the areas start with, nothing of it on the screen */
+#define DRILL_BOSS_KIND         0x11u    /* Rocksteady, out of area 1's drill (start_rocksteady) */
+#define DRILL_NO_STEP           5u       /* a drill_arrival_step run_drill_arrival does nothing on */
+#define BOSS_MUSIC              0x64u    /* as the game starts it for its own */
 
 static uint32_t origin;               /* layer B's x as the area starts: the stage's camera 0 */
 static bool list_skip_pending;        /* one area: it has started and its spawn list is not yet set aside */
@@ -31,6 +34,7 @@ static uint32_t soldier_record;       /* the spawn list's first Foot soldier's r
 static uint32_t tracked[WAVE_MAX];    /* the object slots of the wave's enemies that are alive */
 static int tracked_count;
 static int pending_spawns;            /* the wave's enemies not yet put in (no free object slot) */
+static bool drill_boss_taken;         /* the end room: the drill let its boss in and ours has his place */
 
 /* The custom stage is on and its play is running (custom_boss.c draws Tora only then) */
 bool custom_glue_active(void)
@@ -64,6 +68,7 @@ void custom_glue_area_start(void)
 	}
 	tracked_count = 0;
 	pending_spawns = 0;
+	drill_boss_taken = false;
 	custom_boss_reset();
 	custom_art_load();    /* (put back where custom_stage_stop is called) */
 	if (ops->area_start != NULL)
@@ -137,6 +142,34 @@ static void count_defeated(const custom_stage_ops *ops)
 	}
 }
 
+/* The end room of a stage with a boss: the game's drill arrives and lets Rocksteady in (update_area_layers), who is taken
+   out before he first runs (run_objects, which this is inside), so he counts as no enemy and starts no music; ours takes
+   his place. The area is held open from then, the drill said to be still arriving: the game would take it for beaten
+   as the drill ends, ours being no enemy of its. The stage ends from the boss's own defeat (custom_boss_leave) */
+static void end_room(const custom_stage_ops *ops)
+{
+	if (ops->boss == NULL)
+		return;
+	for (uint32_t slot = TURTLE_OBJECTS; slot < OBJECT_SLOTS; slot++)
+	{
+		const uint32_t object = OBJECT_ADDRESS(slot);
+
+		if ((OBJECT(object)->flags & 1u) != 0u && OBJECT(object)->kind == DRILL_BOSS_KIND && OBJECT(object)->routine == 0u)
+		{
+			OBJECT(object)->flags = 0u;
+			drill_boss_taken = true;
+			music = BOSS_MUSIC;
+			queue_sound(BOSS_MUSIC);
+		}
+	}
+	if (drill_boss_taken && drill_arrival < 0)
+	{
+		drill_arrival = 1;
+		drill_arrival_step = DRILL_NO_STEP;
+	}
+	custom_boss_update(drill_boss_taken);
+}
+
 /* spawn_enemies, before the game's: the waves. The camera is how far layer B has scrolled; reaching a wave's trigger
    starts it, and the scroll is held (turtle_run_all's limit) until its enemies are all defeated */
 void custom_glue_spawn(void)
@@ -148,8 +181,13 @@ void custom_glue_spawn(void)
 		return;
 	if (two_areas() || list_skip_pending)
 		set_spawn_list_aside();
-	if (scene != SCENE_PLAY || stage != custom_stage_current()->host_stage)
-		return;    /* (the end room has no waves) */
+	if (scene != SCENE_PLAY)
+		return;
+	if (stage != custom_stage_current()->host_stage)
+	{
+		end_room(ops);    /* (no waves in it) */
+		return;
+	}
 	count_defeated(ops);
 	if (ops->frame != NULL)
 		ops->frame((int32_t)(LAYER(LAYER_B)->x - origin));
@@ -164,9 +202,10 @@ void custom_glue_spawn(void)
 		else
 			pending_spawns = (int)ops->enemies_alive();
 	}
-	/* (the waves all beaten and the camera at the stage's end: the boss) */
-	custom_boss_update(ops->waves_done() && ops->enemies_alive() == 0 && pending_spawns == 0
-		&& (fx_t)(LAYER(LAYER_B)->x - origin) >= ops->camera_limit());
+	/* one area: the waves all beaten and the camera at the stage's end, the boss (over two, end_room's) */
+	if (!two_areas())
+		custom_boss_update(ops->waves_done() && ops->enemies_alive() == 0 && pending_spawns == 0
+			&& (fx_t)(LAYER(LAYER_B)->x - origin) >= ops->camera_limit());
 }
 
 /* Ice (SNOW_ICE_DECEL): a turtle that walked keeps its speed, and once the stick is released it slides on, slowing,
