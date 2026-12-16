@@ -1,4 +1,4 @@
-# Teenage Mutant Ninja Turtles — port
+# Teenage Mutant Ninja Turtles — NES Expansion!
 
 Konami's 1989 arcade game *Teenage Mutant Ninja Turtles* as a native game for computers, the Raspberry Pi, the Nintendo
 Switch, Android, iPhone and iPad, and Anbernic's handhelds, built on its decompilation,
@@ -8,8 +8,16 @@ frame against MAME in state, picture and sound. Two games come out of it:
 - **TMNT Arcade**: the arcade game as it is: coins, the test mode, four players.
 - **TMNT**: the console version, the arcade game made for playing at home.
 
+# Expansion
+
+The fork of this project brings to life a childhood dream. To witness the amazing additional content of the NES port (TMNT 2: The Arcade Game)
+including the snowy park stage and the ninja dojo! I've always wanted to see this additional content, but running on the arcade games engine.
+The work done by cheviman, combined with the AI-DLC process powered by claude pro, has allowed me to finally have a starting point that allows
+me to bring this idea to life without the massive time investment I hadn't been able to commit too in the past.
+
 This repository contains no game data: you bring your own ROM set (MAME's `tmnt`, World 4 Players), and the game
-takes its assets out of it.
+takes its assets out of it. Likewise, the new levels do no "steal" anything from the NES games assets. Original assets were created taking inspiration
+from the original NES ports body of work.
 
 <p align="center">
   <img src="docs/screenshots/console_title_menu.png" width="32%" alt="TMNT's menu under the title, in 16:9: ARCADE, SPLINTER WAY, MULTIPLAYER, OPTIONS, EXIT">
