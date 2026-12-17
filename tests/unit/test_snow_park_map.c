@@ -46,16 +46,17 @@ int main(void)
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 7) == SNOW_SKY);
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 3, 6) == SNOW_TREE);        /* a tree's top left, and its bottom right */
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 4, 3) == SNOW_TREE + 7);
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 41, 5) == SNOW_GATE);       /* the exit, in the side wall */
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 42, 3) == SNOW_GATE + 5);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57, 5) == SNOW_GATE);       /* the exit, in the side wall */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 58, 3) == SNOW_GATE + 5);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 48, 6) == SNOW_TREE);       /* furniture past the arcade's own length */
     /* the right wall's floor edge: a column further right each row down */
     for (unsigned row = 0; row < 3; row++) {
-        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 41 + 2 - row, row) == SNOW_RIGHT_A);
-        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 42 + 2 - row, row) == SNOW_RIGHT_B);
+        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57 + 2 - row, row) == SNOW_RIGHT_A);
+        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 58 + 2 - row, row) == SNOW_RIGHT_B);
         CHECK(at(room, STAGE_ROOM_COLS, 12 + 2 - row, row) == SNOW_RIGHT_A);
         CHECK(at(room, STAGE_ROOM_COLS, 3 - (2 - row), row) == SNOW_LEFT);
     }
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 47, 0) == SNOW_SIDE);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 63, 0) == SNOW_SIDE);
     CHECK(at(room, STAGE_ROOM_COLS, 0, 0) == SNOW_SIDE);
     CHECK(at(room, STAGE_ROOM_COLS, 5, 4) == SNOW_FOUNTAIN);
 

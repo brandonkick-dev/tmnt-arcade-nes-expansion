@@ -6,8 +6,9 @@
  *    does nothing unless the custom stage is on, so the game with it off is as it was (HASHCHECK).
  *
  *    A stage borrows one or two areas of the game's (the registry's host_stage, where its waves are, and end_stage, its
- *    end room). Over two, the game's own walk, scroll and area change stay, and the waves only hold the camera. Its state is a few static variables, outside the work RAM and so
- *    outside tmnt_state_hash(), which is why a LAN game refuses it.
+ *    end room; neither stage has one since Bolt 04 Task 4.17, and Task 4.19 removes it). Over two, the game's own walk,
+ *    scroll and area change stay, and the waves only hold the camera. Its state is a few static variables, outside the
+ *    work RAM and so outside tmnt_state_hash(), which is why a LAN game refuses it.
  */
 #include "console_internal.h"
 
@@ -29,15 +30,16 @@
 #define DRILL_BOSS_KIND         0x11u    /* Rocksteady, out of area 1's drill (start_rocksteady) */
 #define DRILL_NO_STEP           5u       /* a drill_arrival_step run_drill_arrival does nothing on */
 #define BOSS_MUSIC              0x64u    /* as the game starts it for its own */
+#define END_WALL_AHEAD          (128 << 8)
 #define END_ROOM_CAMERA         0xA000u  /* layer B's x at the apartment's end (where its drill starts) */
 
 static uint32_t origin;               /* layer B's x as the area starts: the stage's camera 0 */
-static bool list_skip_pending;        /* one area: it has started and its spawn list is not yet set aside */
 static uint32_t soldier_record;       /* the spawn list's first Foot soldier's record, the waves' pattern (0: none) */
 static uint32_t tracked[WAVE_MAX];    /* the object slots of the wave's enemies that are alive */
 static int tracked_count;
 static int pending_spawns;            /* the wave's enemies not yet put in (no free object slot) */
-static bool boss_in;                  /* the end room: our boss has come in (the drill's taken out, or no drill) */
+static bool boss_in;                  /* our boss has come in (at the corridor's end; in an end room, for the drill's) */
+static bool wall_released;            /* the game may write the wall at the corridor's end into its floor map */
 
 /* The custom stage is on and its play is running (custom_boss.c draws Tora only then) */
 bool custom_glue_active(void)
@@ -64,14 +66,10 @@ void custom_glue_area_start(void)
 	if (stage == custom_stage_current()->host_stage)
 		ops->reset();
 	origin = LAYER(LAYER_B)->x;
-	if (!two_areas())    /* (over two, the list may already be set aside: set_spawn_list_aside's) */
-	{
-		list_skip_pending = true;    /* (spawn_next is set later, by start_area_spawns) */
-		soldier_record = 0;
-	}
 	tracked_count = 0;
 	pending_spawns = 0;
 	boss_in = false;
+	wall_released = false;
 	custom_boss_reset();
 	custom_art_load();    /* (put back where custom_stage_stop is called) */
 	/* no drill: its step is one the game does nothing on, and drill_arrival stays 0, so the area is never beaten */
@@ -82,9 +80,9 @@ void custom_glue_area_start(void)
 }
 
 /* The spawn list's enemies are not the stage's: the list's first Foot soldier's record is kept as the waves' pattern and
-   its next record moved to its end, so the game's own spawn_enemies puts in none. Over two areas, before every one of
-   the game's: an area's list is set, and first read, before start_area_layers says the area has started (so a stage
-   of one area, set aside once after that, would have the list's first enemies still; neither stage is one now) */
+   its next record moved to its end, so the game's own spawn_enemies puts in none. Before every one of the game's: an
+   area's list is set, and first read, before start_area_layers says the area has started (set aside once after that,
+   the list's first enemies would still come) */
 static void set_spawn_list_aside(void)
 {
 	uint32_t record = spawn_next, soldier = 0;
@@ -96,7 +94,6 @@ static void set_spawn_list_aside(void)
 		record += 8u;
 	}
 	spawn_next = record;
-	list_skip_pending = false;
 	if (soldier != 0)
 		soldier_record = soldier;
 }
@@ -208,8 +205,7 @@ void custom_glue_spawn(void)
 
 	if (ops == NULL)
 		return;
-	if (two_areas() || list_skip_pending)
-		set_spawn_list_aside();
+	set_spawn_list_aside();
 	if (scene != SCENE_PLAY)
 		return;
 	if (stage != custom_stage_current()->host_stage)
@@ -232,10 +228,14 @@ void custom_glue_spawn(void)
 		else
 			pending_spawns = (int)ops->enemies_alive();
 	}
-	/* one area: the waves all beaten and the camera at the stage's end, the boss (over two, end_room's) */
+	/* one area: the waves all beaten and the camera at the stage's end, the boss comes in (over two, end_room's) */
 	if (!two_areas())
-		custom_boss_update(ops->waves_done() && ops->enemies_alive() == 0 && pending_spawns == 0
-			&& (fx_t)(LAYER(LAYER_B)->x - origin) >= ops->camera_limit());
+	{
+		if (!boss_in && ops->waves_done() && ops->enemies_alive() == 0 && pending_spawns == 0
+			&& (fx_t)(LAYER(LAYER_B)->x - origin) >= ops->camera_limit())
+			start_boss();
+		custom_boss_update(boss_in);
+	}
 }
 
 /* The screen may not scroll past 'limit': the layers all take it, not the segment's own (1328 for the street's) */
@@ -244,6 +244,19 @@ static void set_camera_limit(uint32_t limit)
 	LAYER(WORKING_LAYER)->x_max = limit;
 	LAYER(LAYER_A)->x_max = limit;
 	LAYER(LAYER_B)->x_max = limit;
+}
+
+/* The game writes the corridor's end wall into the floor map once the screen passes its own corridor's (960). Ours is a
+   whole number of floor maps longer (512 each, so the wall's columns are the same), and the wall is held back until the
+   screen is nearly at our end */
+static void hold_end_wall(void)
+{
+	const custom_stage_def *def = custom_stage_current();
+
+	if (wall_released)
+		return;
+	wall_released = (fx_t)(LAYER(LAYER_B)->x - origin) >= def->camera_max_x - END_WALL_AHEAD;
+	floor_end_walled = wall_released ? 0u : 1u;    /* (not 0: written already, as far as the game knows) */
 }
 
 /* turtle_run_all, after the turtles' run: the screen may not go past what the waves allow, and the host's own goings-on
@@ -256,13 +269,16 @@ void custom_glue_after_turtles(void)
 		return;
 	if (!two_areas())
 	{
-		/* one borrowed area is the whole stage: its later scroll segments never begin, and our limit is its end */
+		/* one borrowed area is the whole stage: its later scroll segments never begin, the area is never taken for
+		   crossed, and our limit is its end */
 		if (scroll_segment != 0u)
 		{
 			scroll_segment = 0u;
 			start_scroll_segment();
+			last_segment = 0u;
 		}
 		set_camera_limit(origin + (uint32_t)ops->camera_limit());
+		hold_end_wall();
 	}
 	else if (stage == custom_stage_current()->host_stage && scroll_segment == 0u)
 		set_camera_limit(origin + (uint32_t)ops->camera_limit());    /* (the corridor's own end once the waves are beaten) */

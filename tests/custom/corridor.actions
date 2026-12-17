@@ -1,26 +1,26 @@
-# SNOWY CENTRAL PARK (UP twice) into its second part, quit to the menu (the pause's QUIT), then the level select's first
+# SNOWY CENTRAL PARK (UP twice) to Tora at the corridor's end, quit to the menu (the pause's QUIT), then the level select's first
 # area (area 0) at the frames of fresh_first.actions
 200 accept
 500 up
 505 up
 510 accept
 800 accept
-7200 pause
-7210 quit
-8000 up
-8010 up
-8020 down
-8030 down
-8040 left
-8050 right
-8060 left
-8070 right
-8080 back
-8090 accept
-8220 down
-8230 down
-8240 down
-8250 down
-8260 down
-8300 accept
-8400 accept
+9600 pause
+9610 quit
+10400 up
+10410 up
+10420 down
+10430 down
+10440 left
+10450 right
+10460 left
+10470 right
+10480 back
+10490 accept
+10620 down
+10630 down
+10640 down
+10650 down
+10660 down
+10700 accept
+10800 accept

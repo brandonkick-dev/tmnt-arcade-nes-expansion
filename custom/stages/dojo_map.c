@@ -24,12 +24,13 @@ void dojo_map_build_corridor(uint8_t map[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 
     const unsigned cols = STAGE_CORRIDOR_COLS;
 
     hall(map, cols);
-    for (unsigned col = 3; col < STAGE_CORRIDOR_WALL_COL - 3; col += 12)    /* (3, 15, 27) */
+    for (unsigned col = 3; col < STAGE_CORRIDOR_WALL_COL - 3; col += 12)    /* (3, 15, 27, 39, 51) */
         stage_map_put(map, cols, col, 6, DOJO_DOOR, 2, 4);
-    for (unsigned col = 7; col < STAGE_CORRIDOR_WALL_COL - 1; col += 6)     /* (7, 13, 19, 25, 31, 37) */
+    for (unsigned col = 7; col < STAGE_CORRIDOR_WALL_COL - 1; col += 6)     /* (7, 13, ... 55) */
         stage_map_put(map, cols, col, 6, DOJO_BANNER, 1, 3);
     stage_map_put(map, cols, 9, 4, DOJO_RACK, 2, 2);
     stage_map_put(map, cols, 33, 4, DOJO_RACK, 2, 2);
+    stage_map_put(map, cols, 45, 4, DOJO_RACK, 2, 2);
     stage_map_right_wall(map, cols, STAGE_CORRIDOR_WALL_COL, &ends);
     stage_map_put(map, cols, STAGE_CORRIDOR_WALL_COL, 5, DOJO_EXIT, 2, 3);
 }

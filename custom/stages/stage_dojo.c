@@ -2,9 +2,9 @@
 
 /* Waves: (trigger camera x, enemies) - Foot soldiers at stages 4, 5, 6 */
 static const struct { fx_t trigger_x; uint8_t count; } dojo_waves[] = {
-    { FX(160),  4 },
-    { FX(480),  5 },
-    { FX(800),  6 },
+    { FX(256),  4 },
+    { FX(704),  5 },
+    { FX(1152), 6 },
 };
 
 void dojo_reset(dojo_state *s) {
@@ -63,5 +63,5 @@ fx_t dojo_camera_limit(const dojo_state *s) {
         return def->camera_max_x;
     }
     /* Fallback if registry is unavailable (e.g. unit tests without the registry). */
-    return FX(1056);
+    return FX(1568);
 }

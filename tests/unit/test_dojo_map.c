@@ -46,16 +46,17 @@ int main(void)
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 6) == DOJO_BEAM);
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 3, 6) == DOJO_DOOR);        /* a door's top left, and its bottom right */
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 4, 3) == DOJO_DOOR + 7);
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 41, 5) == DOJO_EXIT);       /* the exit, in the side wall */
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 42, 3) == DOJO_EXIT + 5);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57, 5) == DOJO_EXIT);       /* the exit, in the side wall */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 58, 3) == DOJO_EXIT + 5);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 51, 6) == DOJO_DOOR);       /* furniture past the arcade's own length */
     /* the right wall's floor edge: a column further right each row down */
     for (unsigned row = 0; row < 3; row++) {
-        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 41 + 2 - row, row) == DOJO_RIGHT_A);
-        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 42 + 2 - row, row) == DOJO_RIGHT_B);
+        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57 + 2 - row, row) == DOJO_RIGHT_A);
+        CHECK(at(corridor, STAGE_CORRIDOR_COLS, 58 + 2 - row, row) == DOJO_RIGHT_B);
         CHECK(at(room, STAGE_ROOM_COLS, 12 + 2 - row, row) == DOJO_RIGHT_A);
         CHECK(at(room, STAGE_ROOM_COLS, 3 - (2 - row), row) == DOJO_LEFT);
     }
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 47, 0) == DOJO_SIDE);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 63, 0) == DOJO_SIDE);
     CHECK(at(room, STAGE_ROOM_COLS, 0, 0) == DOJO_SIDE);
     CHECK(at(room, STAGE_ROOM_COLS, 12, 5) == DOJO_ENTRY);     /* Shogun's doorway */
 

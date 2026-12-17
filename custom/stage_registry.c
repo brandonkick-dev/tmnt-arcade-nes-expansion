@@ -5,18 +5,18 @@ static const custom_stage_def stages[] = {
     {
         CUSTOM_STAGE_SNOW_PARK,
         0,                          /* borrows stage 0 (the burning building's corridor) */
-        FX(0),  FX(1056),           /* the corridor's travel: layer B from 32 to 1088 */
+        FX(0),  FX(1568),           /* the corridor's travel: the arcade's 1056 and one floor map (512) more */
         FX(24), FX(104),
         "SNOWY CENTRAL PARK",
-        1                           /* its end room: stage 1 (the apartment) */
+        0                           /* one area: the boss is at the corridor's end */
     },
     {
         CUSTOM_STAGE_DOJO,
         0,                          /* borrows stage 0 (the burning building's corridor) */
-        FX(0),  FX(1056),           /* the corridor's travel: layer B from 32 to 1088 */
+        FX(0),  FX(1568),           /* the corridor's travel: the arcade's 1056 and one floor map (512) more */
         FX(24), FX(104),
         "HIGH-TECH DOJO",
-        1                           /* its end room: stage 1 (the apartment) */
+        0                           /* one area: the boss is at the corridor's end */
     },
 };
 

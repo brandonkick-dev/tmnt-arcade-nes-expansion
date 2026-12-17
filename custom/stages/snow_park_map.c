@@ -25,12 +25,13 @@ void snow_map_build_corridor(uint8_t map[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 
     const unsigned cols = STAGE_CORRIDOR_COLS;
 
     park(map, cols);
-    for (unsigned col = 3; col < STAGE_CORRIDOR_WALL_COL - 4; col += 15)    /* (3, 18, 33) */
+    for (unsigned col = 3; col < STAGE_CORRIDOR_WALL_COL - 4; col += 15)    /* (3, 18, 33, 48) */
         stage_map_put(map, cols, col, 6, SNOW_TREE, 2, 4);
-    for (unsigned col = 11; col < STAGE_CORRIDOR_WALL_COL; col += 14)       /* (11, 25, 39) */
+    for (unsigned col = 11; col < STAGE_CORRIDOR_WALL_COL; col += 14)       /* (11, 25, 39, 53) */
         stage_map_put(map, cols, col, 6, SNOW_LAMP, 1, 4);
     stage_map_put(map, cols, 14, 3, SNOW_BENCH, 2, 1);
     stage_map_put(map, cols, 28, 3, SNOW_BENCH, 2, 1);
+    stage_map_put(map, cols, 44, 3, SNOW_BENCH, 2, 1);
     stage_map_right_wall(map, cols, STAGE_CORRIDOR_WALL_COL, &ends);
     stage_map_put(map, cols, STAGE_CORRIDOR_WALL_COL, 5, SNOW_GATE, 2, 3);
 }

@@ -10,8 +10,8 @@ static int test_end_stages(void) {
     const custom_stage_def *dojo = stage_registry_find(CUSTOM_STAGE_DOJO);
 
     CHECK(park != NULL && dojo != NULL);
-    CHECK(park->host_stage == 0 && park->end_stage == 1);    /* two areas */
-    CHECK(dojo->host_stage == 0 && dojo->end_stage == 1);
+    CHECK(park->host_stage == 0 && park->end_stage == 0);    /* one area */
+    CHECK(dojo->host_stage == 0 && dojo->end_stage == 0);
     return 0;
 }
 
@@ -45,7 +45,7 @@ int main(void) {
     CHECK(s->custom_id == CUSTOM_STAGE_SNOW_PARK);
     CHECK(s->host_stage == 0);  /* the burning building */
     CHECK(s->camera_min_x == FX(0));
-    CHECK(s->camera_max_x == FX(1056));
+    CHECK(s->camera_max_x == FX(1568));
     CHECK(s->floor_top_y == FX(24));
     CHECK(s->floor_bottom_y == FX(104));
     CHECK(s->title != NULL);
@@ -55,7 +55,7 @@ int main(void) {
     CHECK(s->custom_id == CUSTOM_STAGE_DOJO);
     CHECK(s->host_stage == 0);  /* the burning building */
     CHECK(s->camera_min_x == FX(0));
-    CHECK(s->camera_max_x == FX(1056));
+    CHECK(s->camera_max_x == FX(1568));
     CHECK(s->floor_top_y == FX(24));
     CHECK(s->floor_bottom_y == FX(104));
     CHECK(s->title != NULL);

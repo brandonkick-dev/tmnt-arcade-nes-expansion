@@ -11,7 +11,7 @@
  * Block k of a stage's art is the tiles STAGE_MAP_FIRST_TILE + k * 16 .. + 15, row by row from the top. */
 
 #define STAGE_MAP_ROWS          8
-#define STAGE_CORRIDOR_COLS     48
+#define STAGE_CORRIDOR_COLS     64
 #define STAGE_ROOM_COLS         24
 #define STAGE_BLOCK_BYTES       17
 #define STAGE_BLOCKS_MAX        64
@@ -21,7 +21,7 @@
 
 /* The columns where a right-hand side wall begins (its 45 degree floor edge follows the game's), and the end room's
  * left side's first floor slant */
-#define STAGE_CORRIDOR_WALL_COL 41
+#define STAGE_CORRIDOR_WALL_COL 57
 #define STAGE_ROOM_WALL_COL     12
 #define STAGE_ROOM_LEFT_COL     3
 
