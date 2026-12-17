@@ -7,16 +7,14 @@ static const custom_stage_def stages[] = {
         0,                          /* borrows stage 0 (the burning building's corridor) */
         FX(0),  FX(1568),           /* the corridor's travel: the arcade's 1056 and one floor map (512) more */
         FX(24), FX(104),
-        "SNOWY CENTRAL PARK",
-        0                           /* one area: the boss is at the corridor's end */
+        "SNOWY CENTRAL PARK"
     },
     {
         CUSTOM_STAGE_DOJO,
         0,                          /* borrows stage 0 (the burning building's corridor) */
         FX(0),  FX(1568),           /* the corridor's travel: the arcade's 1056 and one floor map (512) more */
         FX(24), FX(104),
-        "HIGH-TECH DOJO",
-        0                           /* one area: the boss is at the corridor's end */
+        "HIGH-TECH DOJO"
     },
 };
 
@@ -34,5 +32,5 @@ size_t stage_registry_count(void) {
 }
 
 bool stage_registry_hosts(const custom_stage_def *def, uint8_t engine_stage) {
-    return def != NULL && (def->host_stage == engine_stage || def->end_stage == engine_stage);
+    return def != NULL && def->host_stage == engine_stage;
 }

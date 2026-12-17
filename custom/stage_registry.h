@@ -15,11 +15,10 @@ typedef struct {
     fx_t camera_min_x, camera_max_x;
     fx_t floor_top_y, floor_bottom_y;
     const char *title;
-    uint8_t end_stage;           /* the engine stage of the end room; equal to host_stage for a one-area stage */
 } custom_stage_def;
 
 const custom_stage_def *stage_registry_find(uint8_t custom_id);   /* NULL if unknown */
 size_t stage_registry_count(void);
-bool stage_registry_hosts(const custom_stage_def *def, uint8_t engine_stage);  /* host_stage or end_stage; false for NULL */
+bool stage_registry_hosts(const custom_stage_def *def, uint8_t engine_stage);  /* host_stage; false for NULL */
 
 #endif /* TMNT_STAGE_REGISTRY_H */

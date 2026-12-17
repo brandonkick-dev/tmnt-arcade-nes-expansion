@@ -5,22 +5,14 @@
 
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
-static int test_end_stages(void) {
-    const custom_stage_def *park = stage_registry_find(CUSTOM_STAGE_SNOW_PARK);
-    const custom_stage_def *dojo = stage_registry_find(CUSTOM_STAGE_DOJO);
+static int test_hosts(void) {
+    const custom_stage_def one_area = { .host_stage = 0 };
 
-    CHECK(park != NULL && dojo != NULL);
-    CHECK(park->host_stage == 0 && park->end_stage == 0);    /* one area */
-    CHECK(dojo->host_stage == 0 && dojo->end_stage == 0);
-    return 0;
-}
-
-static int test_hosts_both(void) {
-    const custom_stage_def two_areas = { .host_stage = 0, .end_stage = 1 };
-
-    CHECK(stage_registry_hosts(&two_areas, 0));
-    CHECK(stage_registry_hosts(&two_areas, 1));
-    CHECK(!stage_registry_hosts(&two_areas, 2));
+    CHECK(stage_registry_hosts(&one_area, 0));
+    CHECK(!stage_registry_hosts(&one_area, 1));    /* (no second area) */
+    CHECK(stage_registry_hosts(stage_registry_find(CUSTOM_STAGE_SNOW_PARK), 0));
+    CHECK(stage_registry_hosts(stage_registry_find(CUSTOM_STAGE_DOJO), 0));
+    CHECK(!stage_registry_hosts(stage_registry_find(CUSTOM_STAGE_DOJO), 1));
     return 0;
 }
 
@@ -30,8 +22,7 @@ static int test_hosts_null(void) {
 }
 
 int main(void) {
-    CHECK(test_end_stages() == 0);
-    CHECK(test_hosts_both() == 0);
+    CHECK(test_hosts() == 0);
     CHECK(test_hosts_null() == 0);
 
     /* count is 2 */

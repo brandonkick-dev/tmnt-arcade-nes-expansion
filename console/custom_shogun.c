@@ -1,5 +1,5 @@
 /*
- * The Dojo's boss on the screen (Bolt 03, SPIKE_03_SHOGUN.md): Shogun, in HIGH-TECH DOJO's end room.
+ * The Dojo's boss on the screen (Bolt 03, SPIKE_03_SHOGUN.md): Shogun, at HIGH-TECH DOJO's corridor's end.
  *
  *    As custom_boss.c's Tora: no engine object, custom/bosses/boss_brawler.c holds his state (a static struct) and moves him a
  *    frame at a time; this file puts him in the game's world. Each spawn_enemies frame he is updated toward the nearest live
@@ -52,7 +52,7 @@ static bool coming_in(void)
 	return shogun.pos_x > (fx_t)CUSTOM_ARENA_RIGHT;
 }
 
-/* Each spawn_enemies frame of the end room: Shogun comes in once 'ready' (the screen at the room's end), walking in from
+/* Each spawn_enemies frame of the stage: Shogun comes in once 'ready' (the screen at the corridor's end), walking in from
    the right, then goes for the nearest live turtle. Until he is in, his arena reaches as far right as he still is (a
    walk is clamped to it at once), he heads for its left end whatever the turtle's x, and no charge is due. With no turtle
    alive he waits */

@@ -9,7 +9,6 @@ static int failed = 0;
 
 static uint8_t blocks[DOJO_BLOCKS * STAGE_BLOCK_BYTES];
 static uint8_t corridor[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 2];
-static uint8_t room[STAGE_MAP_ROWS * STAGE_ROOM_COLS * 2];
 
 /* The block a map's cell holds; -1 if its entry is no block's offset */
 static int at(const uint8_t *map, unsigned cols, unsigned col, unsigned row)
@@ -34,12 +33,9 @@ int main(void)
     }
 
     dojo_map_build_corridor(corridor);
-    dojo_map_build_room(room);
     for (unsigned row = 0; row < STAGE_MAP_ROWS; row++) {
         for (unsigned col = 0; col < STAGE_CORRIDOR_COLS; col++)
             CHECK(at(corridor, STAGE_CORRIDOR_COLS, col, row) >= 0);
-        for (unsigned col = 0; col < STAGE_ROOM_COLS; col++)
-            CHECK(at(room, STAGE_ROOM_COLS, col, row) >= 0);
     }
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 0) == DOJO_MAT_A);
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 3) == DOJO_TRIM);
@@ -53,12 +49,8 @@ int main(void)
     for (unsigned row = 0; row < 3; row++) {
         CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57 + 2 - row, row) == DOJO_RIGHT_A);
         CHECK(at(corridor, STAGE_CORRIDOR_COLS, 58 + 2 - row, row) == DOJO_RIGHT_B);
-        CHECK(at(room, STAGE_ROOM_COLS, 12 + 2 - row, row) == DOJO_RIGHT_A);
-        CHECK(at(room, STAGE_ROOM_COLS, 3 - (2 - row), row) == DOJO_LEFT);
     }
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 63, 0) == DOJO_SIDE);
-    CHECK(at(room, STAGE_ROOM_COLS, 0, 0) == DOJO_SIDE);
-    CHECK(at(room, STAGE_ROOM_COLS, 12, 5) == DOJO_ENTRY);     /* Shogun's doorway */
 
     if (failed) {
         printf("%d assertion(s) failed!\n", failed);

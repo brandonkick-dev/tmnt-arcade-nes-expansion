@@ -584,10 +584,9 @@ def cut(img):
 
 
 def edge_blocks(floor_block, side_colour, line_colour):
-    """A right wall's two floor pieces and a left wall's one: floor on the room's side of a 45 degree line"""
+    """A right wall's two floor pieces: floor on the room's side of a 45 degree line"""
     pieces = []
-    for keeps in (lambda x, y: x < y + RIGHT_EDGE, lambda x, y: x < y + RIGHT_EDGE - 32,
-                  lambda x, y: x >= 31 - y):
+    for keeps in (lambda x, y: x < y + RIGHT_EDGE, lambda x, y: x < y + RIGHT_EDGE - 32):
         img = floor_block.copy()
         for y in range(32):
             for x in range(32):
@@ -695,13 +694,11 @@ def dojo_blocks():
 
     exit_door, draw = doorway(c["black"], c["wood"])
     draw.rectangle([24, 16, 39, 24], fill=c["glow"])
-    entry, draw = doorway(c["black"], c["red"])
-    draw.ellipse([22, 26, 41, 45], outline=c["gold"], width=3)
 
     return ([wall, beam, trim, mat_a, mat_b, side,
              side_edge(trim, c["wall_dark"], c["line"]), side_edge(wall, c["wall_dark"], c["line"])]
             + edge_blocks(mat_a, c["wall_dark"], c["edge"])
-            + cut(door) + cut(banner) + cut(rack) + cut(exit_door) + cut(entry))
+            + cut(door) + cut(banner) + cut(rack) + cut(exit_door))
 
 
 def sheet(blocks):

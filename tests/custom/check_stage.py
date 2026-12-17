@@ -12,7 +12,7 @@
    twice with identical hashes, and two players) and the game ends on the menu.
 
 1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last) is custom stage 101, one corridor in area 0 from
-   start to boss (Bolt 04 Task 4.17): no intro or title card, no fire, no April, no cries, no missiles, no drill, nothing
+   start to boss (Bolt 04 Task 4.17): no intro or title card, no fire, no April, no cries, no missiles, nothing
    from the area's spawn list; its three waves hold the camera at 384, 832 and 1280 (WIDE 0 and 3), which never passes
    1568, and there Tora comes in with the boss music. Each stage is drawn with its own blocks and map (Task 4.12); the park's is
 compared pixel for pixel with the one tools/make_park_art.py built (Task 4.21).
@@ -208,7 +208,7 @@ def check(runs, work, source):
         return int((picture == np.array(BALLOON_RGB)).all(axis=2).sum())
 
     # each stage's corridor, in WIDE 0 and 3: one area from start to boss
-    park = re.compile(r"area (\d+), .*(?:park|dojo) wave (\d) alive (\d+) camera (\d+) scene (\d+) strays (\d+) cried (\d+) idle (\d+) drill (-?\d+) screen (\d+)")
+    park = re.compile(r"area (\d+), .*(?:park|dojo) wave (\d) alive (\d+) camera (\d+) scene (\d+) strays (\d+) cried (\d+) idle (\d+) screen (\d+)")
     for run_name, wide, name, custom_id, triggers in (("corridor", 0, "Snow stage", 101, PARK_TRIGGERS),
                                                       ("corridor_wide", 3, "Snow stage", 101, PARK_TRIGGERS),
                                                       ("dojo_corridor", 0, "Dojo", 102, DOJO_TRIGGERS),
@@ -223,7 +223,7 @@ def check(runs, work, source):
             if not found:
                 problems.append(f"frame {frame}: no stage text: " + seen.get(frame, "?"))
                 continue
-            area, wave, alive, camera, scene, strays, cried, idle, drill, screen = (int(n) for n in found.groups())
+            area, wave, alive, camera, scene, strays, cried, idle, screen = (int(n) for n in found.groups())
             if scene == 3 or (frame == 1000 and scene != 4):
                 problems.append(f"frame {frame}: scene {scene}: an intro or title card, not the play")
             if area != 0:
@@ -232,8 +232,6 @@ def check(runs, work, source):
                 problems.append(f"frame {frame}: the camera passed {CORRIDOR_END}: {camera}")
             if screen > CORRIDOR_END + 32:    # (the game's own scroll, layer B's x, starts at 32)
                 problems.append(f"frame {frame}: the screen scrolled past the corridor's end: {screen}")
-            if drill != 0:
-                problems.append(f"frame {frame}: a drill: {drill}")
             if alive > 0:
                 held.add(wave)
                 if camera != triggers[wave]:
@@ -373,8 +371,8 @@ def check(runs, work, source):
         if "custom stage 101" not in text or not found or not health:
             failures.append(f"{where}: no Tora in the Snow stage: {text or '?'}")
             return
-        area, scene, strays, drill = (int(found.group(n)) for n in (1, 5, 6, 9))
-        if area != 0 or scene != 4 or drill != 0 or strays != 0 or f"music {BOSS_MUSIC}" not in text:
+        area, scene, strays = (int(found.group(n)) for n in (1, 5, 6))
+        if area != 0 or scene != 4 or strays != 0 or f"music {BOSS_MUSIC}" not in text:
             failures.append(f"{where}: not Tora alone at the corridor's end with the boss music: {text}")
         if hurt and int(health.group(1)) >= 48:
             failures.append(f"{where}: Tora takes no hits: {text}")
@@ -423,9 +421,9 @@ def check(runs, work, source):
     if in_at == 0 or in_at == len(path) or path[:in_at] != sorted(path[:in_at], reverse=True) or max(path[in_at:]) > 384:
         failures.append(f"Shogun did not walk in from the right and stay in: x {path[:10]}")
     text = boss.get(SHOGUN_DUMPS[-1], "")
-    if "custom stage 102" not in text or "area 0" not in text or "strays 0" not in text or "drill 0 " not in text \
+    if "custom stage 102" not in text or "area 0" not in text or "strays 0" not in text \
             or f"music {BOSS_MUSIC}" not in text:
-        failures.append("the Dojo's end with Shogun in: not Shogun alone, no drill, the boss music: " + text)
+        failures.append("the Dojo's end with Shogun in: not Shogun alone, the boss music: " + text)
     if not {0, 1, 2, 3} <= seen_modes:
         failures.append(f"Shogun's modes seen: {sorted(seen_modes)}, expected idle, walk, strike, charge")
     if outside:

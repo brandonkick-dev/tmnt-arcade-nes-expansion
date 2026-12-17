@@ -1,6 +1,6 @@
 #include "dojo_map.h"
 
-static const stage_map_ends ends = { DOJO_SIDE, DOJO_EDGE_LOW, DOJO_EDGE_HIGH, DOJO_RIGHT_A, DOJO_RIGHT_B, DOJO_LEFT };
+static const stage_map_ends ends = { DOJO_SIDE, DOJO_EDGE_LOW, DOJO_EDGE_HIGH, DOJO_RIGHT_A, DOJO_RIGHT_B };
 
 void dojo_map_build_blocks(uint8_t blocks[DOJO_BLOCKS * STAGE_BLOCK_BYTES])
 {
@@ -33,17 +33,4 @@ void dojo_map_build_corridor(uint8_t map[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 
     stage_map_put(map, cols, 45, 4, DOJO_RACK, 2, 2);
     stage_map_right_wall(map, cols, STAGE_CORRIDOR_WALL_COL, &ends);
     stage_map_put(map, cols, STAGE_CORRIDOR_WALL_COL, 5, DOJO_EXIT, 2, 3);
-}
-
-void dojo_map_build_room(uint8_t map[STAGE_MAP_ROWS * STAGE_ROOM_COLS * 2])
-{
-    const unsigned cols = STAGE_ROOM_COLS;
-
-    hall(map, cols);
-    stage_map_put(map, cols, 5, 4, DOJO_RACK, 2, 2);
-    stage_map_put(map, cols, 8, 6, DOJO_BANNER, 1, 3);
-    stage_map_put(map, cols, 9, 6, DOJO_BANNER, 1, 3);
-    stage_map_left_wall(map, cols, STAGE_ROOM_LEFT_COL, &ends);
-    stage_map_right_wall(map, cols, STAGE_ROOM_WALL_COL, &ends);
-    stage_map_put(map, cols, STAGE_ROOM_WALL_COL, 5, DOJO_ENTRY, 2, 3);
 }

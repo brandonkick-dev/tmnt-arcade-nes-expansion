@@ -83,8 +83,8 @@ static const custom_art_set park_art = {
 	STAGE_MAP_FIRST_TILE, PARK_BLOCKS, NULL, NULL, &park_palettes[0][0], PARK_PALETTE_FIRST, PARK_PALETTES, park_tiles,
 };
 
-/* Both stages: the burning building's corridor and apartment (areas 0 and 1), quiet: no April (the object in her slot goes) and
-   neither her cry nor the turtles'. Run as each of the two areas starts */
+/* Both stages: the burning building's corridor (area 0), quiet: no April (the object in her slot goes) and
+   neither her cry nor the turtles'. Run as the area starts */
 static void quiet_area_start(void)
 {
 	OBJECT(OBJECT_ADDRESS(APRIL_SLOT))->flags = 0u;
@@ -174,9 +174,9 @@ static void park_host(void)
 /* The glue's own state of a stage, for the test */
 static void describe_stage(char *text, size_t size, const char *name, unsigned wave, unsigned alive, int32_t camera)
 {
-	snprintf(text, size, ", %s wave %u alive %u camera %d scene %u strays %u cried %u idle %u drill %d screen %u music %u bars %u",
+	snprintf(text, size, ", %s wave %u alive %u camera %d scene %u strays %u cried %u idle %u screen %u music %u bars %u",
 		name, wave, alive, (int)(camera >> 8), (unsigned)scene, custom_glue_strays(), (unsigned)balloons_said,
-		(unsigned)hurry_time, (int)(int8_t)drill_arrival, (unsigned)(LAYER(LAYER_B)->x >> 8), (unsigned)music,
+		(unsigned)hurry_time, (unsigned)(LAYER(LAYER_B)->x >> 8), (unsigned)music,
 		(unsigned)OBJECT(OBJECT_ADDRESS(0))->health_bars);
 }
 
@@ -189,7 +189,7 @@ static void park_describe(char *text, size_t size)
 	snprintf(text + used, size - used, " holes %u", (unsigned)holes.open);
 }
 
-/* ---- Stage 102: HIGH-TECH DOJO (areas 0 and 1, as stage 101) ---- */
+/* ---- Stage 102: HIGH-TECH DOJO (area 0, as stage 101) ---- */
 
 #define SHOGUN_PALETTE_FIRST     (256u + SHOGUN_SPRITE_BANK * 16u)    /* sprite bank 8: entries 384-399 */
 
@@ -261,11 +261,11 @@ static void park_build_corridor(uint8_t *map)
 }
 
 static const custom_map_def park_map = {
-	PARK_BLOCKS, park_build_blocks, park_build_corridor, NULL,    /* (one corridor: it has no end room) */
+	PARK_BLOCKS, park_build_blocks, park_build_corridor,
 };
 
 static const custom_map_def dojo_maps = {
-	DOJO_BLOCKS, dojo_map_build_blocks, dojo_map_build_corridor, dojo_map_build_room,
+	DOJO_BLOCKS, dojo_map_build_blocks, dojo_map_build_corridor,
 };
 
 static const custom_stage_ops stages[] = {
@@ -274,14 +274,14 @@ static const custom_stage_ops stages[] = {
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
 		park_host, park_describe,
 		&park_art, &park_map, &tora_boss_ops,
-		quiet_area_start, true,
+		quiet_area_start,
 	},
 	{
 		CUSTOM_STAGE_DOJO,
 		dojo_op_reset, dojo_op_wave_step, dojo_op_enemy_defeated, dojo_op_enemies_alive, dojo_op_waves_done,
 		dojo_op_camera_limit, quiet_host, dojo_describe,
 		&dojo_art_set, &dojo_maps, &shogun_boss_ops,
-		quiet_area_start, false,    /* (no drill: its boss walks in) */
+		quiet_area_start,
 	},
 };
 

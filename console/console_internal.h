@@ -213,12 +213,11 @@ typedef struct
 	const uint8_t *tiles;                    /* or the kinds' tiles as the board keeps them (no sheet), else NULL */
 } custom_art_set;
 
-typedef struct    /* a stage's maps over areas 0 and 1 (custom/stages/stage_map.h) */
+typedef struct    /* a stage's map over area 0 (custom/stages/stage_map.h) */
 {
 	unsigned blocks;                         /* how many the blocks are */
 	void (*build_blocks)(uint8_t *blocks);
 	void (*build_corridor)(uint8_t *map);    /* area 0's */
-	void (*build_room)(uint8_t *map);        /* area 1's, or NULL */
 } custom_map_def;
 
 typedef struct
@@ -245,8 +244,7 @@ typedef struct
 	const custom_art_set *art;
 	const custom_map_def *map;
 	const custom_boss_ops *boss;
-	void (*area_start)(void);    /* as each of its areas starts, or NULL */
-	bool drill;    /* over two areas: the apartment's drill lands and the boss takes its boss's place (else no drill) */
+	void (*area_start)(void);    /* as its area starts, or NULL */
 } custom_stage_ops;
 
 const custom_stage_ops *custom_stage_on(void);                /* the active stage's, on one of its host stages in a game; else NULL */
@@ -280,8 +278,8 @@ void custom_boss_leave(void);    /* between frames: the game ended once the boss
    turtles' screen x (a picture's x less 96), less half a boss's width each side */
 #define CUSTOM_ARENA_LEFT   ((96 + 32) << 8)
 #define CUSTOM_ARENA_RIGHT  ((96 + 320 - 32) << 8)
-#define CUSTOM_ARENA_FRONT  (16 << 8)    /* the end room's floor in depth (the objects' y), measured by walking a turtle */
-#define CUSTOM_ARENA_BACK   (96 << 8)    /* to each side of area 1 */
+#define CUSTOM_ARENA_FRONT  (16 << 8)    /* the floor's depth range (the objects' y), measured by walking a turtle */
+#define CUSTOM_ARENA_BACK   (96 << 8)
 #define CUSTOM_DEFEATED_FRAMES 120    /* a boss down this long, the area may end */
 uint32_t custom_closest_live_turtle(int32_t x);    /* the nearest live turtle to x (24.8): its object, or 0 */
 uint32_t custom_reference_turtle(int32_t x);       /* that, or turtle 0 however it is (a boss stays drawn meanwhile) */
@@ -294,8 +292,6 @@ void custom_turtles_hit_boss(int screen_x, int screen_y, int height, hit_body bo
 /* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers
    start; any other area start takes it away), called from wide.c's start_area_layers */
 void custom_map_install(void);
-/* Layer B drawn again from the installed map (the game's drill leaves its picture in it) */
-void custom_map_redraw(void);
 
 /* The menu's LAN page again: console_back_to_lan_page as a LAN game ends for this device (console.c: after the game's
    game over), console_open_lan_page the page itself (menu.c) */

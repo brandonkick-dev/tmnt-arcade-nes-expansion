@@ -1,5 +1,5 @@
 /*
- * The custom stage's boss on the screen (Bolt 02, SPIKE_02_BOSS.md): Tora, out of the drill in SNOWY CENTRAL PARK's end room.
+ * The custom stage's boss on the screen (Bolt 02, SPIKE_02_BOSS.md): Tora, out of the drill at SNOWY CENTRAL PARK's corridor's end.
  *
  *    Tora is no engine object: custom/bosses/boss_thrower.c holds his state (a static struct) and moves him a frame at a
  *    time; this file puts him in the game's world. Each spawn_enemies frame he is updated toward the nearest live turtle
@@ -108,8 +108,8 @@ uint32_t custom_reference_turtle(fx_t x)
 	return live != 0 ? live : OBJECT_ADDRESS(0);
 }
 
-/* Called as each spawn_enemies frame of the custom stage's end room runs: Tora comes in once 'ready' (the drill has let
-   its boss in: custom_glue.c), out of the drill's doorway, then goes for the nearest turtle. With none alive he waits
+/* Called as each spawn_enemies frame of the custom stage runs: Tora comes in once 'ready' (the waves beaten and the camera at the
+   corridor's end: custom_glue.c), out of the drill's doorway, then goes for the nearest turtle. With none alive he waits
    (his own place given as the target would be in reach, and he would swipe at nothing) */
 static void tora_boss_update(bool ready)
 {
@@ -330,7 +330,7 @@ static void tora_boss_hits(void)
 }
 
 /* Each frame, between the game's frames (console_controls): once Tora has been down long enough the game ends and the
-   console returns to its menu (console_quit_game; its game over stops the stage and restores the art). The apartment is
+   console returns to its menu (console_quit_game; its game over stops the stage and restores the art). The area is
    not let end: the game would go on to April's kidnap */
 static void tora_boss_leave(void)
 {
