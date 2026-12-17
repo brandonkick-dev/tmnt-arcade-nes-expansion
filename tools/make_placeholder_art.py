@@ -16,9 +16,9 @@ Outputs for Dojo (Shogun):
   shogun_charge, shogun_slash, shogun_hurt, shogun_down.
   Metal grey and red palette (recognizably not Tora's).
 
-Outputs for both stages' backgrounds:
-- snow_blocks, dojo_blocks: 32 pixels wide, one fully opaque 32x32 block under
-  another, in the order of the enums in custom/stages/*_map.h; <= 15 colours each.
+Outputs for the Dojo's background (the Snow Park's is tools/make_park_art.py's):
+- dojo_blocks: 32 pixels wide, one fully opaque 32x32 block under another, in
+  the order of the enum in custom/stages/dojo_map.h; <= 15 colours.
 
 All images within the packer's limits: <= 15 colours total for sprites,
 index 0 transparent for sprites with RGBA mode, 16x16 aligned tiles.
@@ -558,17 +558,13 @@ def create_shogun_down() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
-# Stage backgrounds: 32x32 blocks, one sheet a stage, in the order of the enums in custom/stages/*_map.h.
+# Stage backgrounds: 32x32 blocks, the Dojo's, in the order of the enum in custom/stages/dojo_map.h.
 # Our own shapes. Each stage's blocks share one palette of at most 15 colours; every pixel is opaque.
 # ---------------------------------------------------------------------------
 
 # the side walls' floor edges run at 45 degrees where the game's walls are: this far into their block (measured)
 RIGHT_EDGE = 10
 
-SNOW = {"night": (16, 16, 32), "stone_dark": (32, 72, 88), "stone": (64, 120, 136), "stone_lit": (112, 176, 184),
-        "ice": (168, 224, 232), "snow": (232, 240, 248), "snow_mid": (192, 212, 232), "snow_dark": (144, 168, 200),
-        "leaf_dark": (24, 56, 48), "leaf": (48, 104, 72), "iron": (48, 48, 64), "iron_lit": (128, 144, 168),
-        "wood": (152, 96, 56), "red": (176, 48, 48), "gold": (232, 184, 72)}
 DOJO = {"wall": (64, 80, 104), "wall_dark": (40, 48, 72), "line": (112, 136, 160), "beam": (96, 56, 40),
         "beam_lit": (136, 88, 56), "mat": (168, 160, 104), "mat_dark": (136, 128, 80), "edge": (48, 40, 32),
         "paper": (232, 224, 200), "wood": (120, 72, 40), "red": (176, 40, 40), "gold": (232, 184, 72),
@@ -622,167 +618,6 @@ def scatter(img, box, colour, n):
         for x in range(box[0], box[2] + 1):
             if speckle(x, y, n) == 0:
                 img.putpixel((x, y), colour + (255,))
-
-
-def snow_blocks():
-    """The park of the game's snow stage in the arcade's manner: icicled stone ledges under a night band, a snow-capped
-    hedge, an iron railing, speckled snow to walk on, snow beds, a sign, and the drill already up out of the ground"""
-    c = SNOW
-    sky, draw = canvas(32, 32, c["night"])
-    for x, y in ((5, 7), (21, 19), (28, 3)):
-        draw.point((x, y), fill=c["snow_dark"])
-
-    def ledge(icicles):
-        img, draw = canvas(32, 32, c["night"])
-        draw.rectangle([0, 6, 31, 17], fill=c["stone"])
-        for x in (0, 16):    # (the stones' joints and lit edges)
-            draw.line([x, 7, x, 17], fill=c["stone_dark"])
-            draw.line([x + 1, 8, x + 1, 16], fill=c["stone_lit"])
-        draw.line([0, 17, 31, 17], fill=c["stone_dark"], width=2)
-        scatter(img, (0, 9, 31, 15), c["stone_dark"], 11)
-        draw.rectangle([0, 3, 31, 7], fill=c["snow"])
-        draw.line([0, 2, 31, 2], fill=c["ice"])
-        for x in range(0, 32, 4):
-            draw.point((x + 1, 8), fill=c["snow"])
-            draw.line([x, 7, x + 2, 7], fill=c["snow_mid"])
-        for x, length in icicles:
-            draw.polygon([(x, 18), (x + 4, 18), (x + 2, 18 + length)], fill=c["ice"])
-            draw.line([x + 1, 18, x + 2, 16 + length], fill=c["snow"])
-            draw.line([x + 3, 18, x + 2, 17 + length], fill=c["stone_lit"])
-        return img
-
-    ledge_a = ledge(((1, 9), (6, 5), (12, 12), (18, 4), (22, 8), (27, 6)))
-    ledge_b = ledge(((2, 4), (8, 11), (13, 6), (19, 9), (26, 13)))
-
-    hedge, draw = canvas(32, 32, c["leaf_dark"])
-    for y in range(6, 32, 5):
-        for x in range((y // 5) % 2 * 3, 32, 6):
-            draw.line([x, y + 2, x + 2, y], fill=c["leaf"], width=2)
-            if speckle(x, y, 3) == 0:
-                draw.point((x + 2, y), fill=c["snow_mid"])
-    for x in range(-4, 32, 8):
-        draw.ellipse([x, -3, x + 10, 6 + (x // 8) % 2 * 2], fill=c["snow_mid"])
-        draw.ellipse([x + 1, -4, x + 8, 3 + (x // 8) % 2 * 2], fill=c["snow"])
-
-    rail, draw = canvas(32, 32, c["stone_dark"])
-    scatter(rail, (0, 0, 31, 24), c["stone"], 5)
-    for x in range(2, 32, 8):
-        draw.rectangle([x, 8, x + 2, 27], fill=c["iron"])
-        draw.line([x, 8, x, 27], fill=c["iron_lit"])
-    for y in (7, 19):
-        draw.rectangle([0, y, 31, y + 2], fill=c["iron"])
-        draw.line([0, y, 31, y], fill=c["iron_lit"])
-    draw.line([0, 5, 31, 5], fill=c["snow"], width=2)
-    draw.rectangle([0, 26, 31, 31], fill=c["snow_mid"])
-    for x in range(0, 32, 8):
-        draw.ellipse([x, 23, x + 9, 29], fill=c["snow"])
-    draw.line([0, 31, 31, 31], fill=c["snow_dark"])
-
-    ground, draw = canvas(32, 32, c["snow"])
-    scatter(ground, (0, 0, 31, 31), c["snow_mid"], 13)
-    scatter(ground, (0, 0, 31, 31), c["snow_dark"], 97)
-    dip = ground.copy()
-    draw = ImageDraw.Draw(dip)
-    draw.ellipse([4, 11, 27, 21], fill=c["snow_mid"])
-    draw.arc([4, 11, 27, 21], 180, 360, fill=c["snow_dark"], width=2)
-    draw.line([9, 19, 22, 19], fill=c["ice"])
-
-    side, draw = canvas(32, 32, c["stone"])
-    for row, y in enumerate(range(0, 32, 8)):
-        draw.line([0, y, 31, y], fill=c["stone_dark"])
-        draw.line([0, y + 1, 31, y + 1], fill=c["stone_lit"])
-        x = 8 + row % 2 * 16
-        draw.line([x, y, x, y + 7], fill=c["stone_dark"])
-    scatter(side, (0, 0, 31, 31), c["stone_dark"], 19)
-
-    def behind(width, height):
-        """What stands behind an object whose foot is on the floor's back edge: the rail, the hedge, a ledge, the night"""
-        img, _ = canvas(width, height, c["night"])
-        layers = (rail, hedge, ledge_a, sky)
-        for row in range(height // 32):
-            for x in range(0, width, 32):
-                img.paste(layers[row], (x, height - 32 * (row + 1)))
-        return img
-
-    bed = behind(96, 32)
-    draw = ImageDraw.Draw(bed)
-    draw.rounded_rectangle([2, 17, 93, 31], radius=6, fill=c["snow_mid"], outline=c["stone_dark"])
-    draw.rounded_rectangle([3, 16, 92, 24], radius=4, fill=c["snow"])
-    for x in (12, 56):    # (two round bushes, snow on top)
-        draw.ellipse([x, 3, x + 27, 22], fill=c["leaf_dark"], outline=c["iron"])
-        for y in range(8, 20, 4):
-            for lx in range(x + 4 + (y // 4) % 2 * 3, x + 23, 6):
-                draw.line([lx, y + 1, lx + 2, y - 1], fill=c["leaf"], width=2)
-        draw.chord([x + 4, 3, x + 23, 13], 180, 360, fill=c["snow"])
-        for lx in (x + 3, x + 11, x + 19):
-            draw.ellipse([lx, 7, lx + 4, 10], fill=c["snow"])
-
-    sign = behind(64, 64)
-    draw = ImageDraw.Draw(sign)
-    draw.fontmode = "1"    # (no in-between colours)
-    for x in (10, 50):
-        draw.rectangle([x, 30, x + 4, 61], fill=c["wood"], outline=c["iron"])
-    draw.rectangle([3, 6, 60, 38], fill=c["wood"], outline=c["iron"])
-    draw.rectangle([6, 9, 57, 35], fill=c["red"], outline=c["gold"])
-    draw.text((17, 11), "HOT", fill=c["snow"])
-    draw.text((11, 22), "COCOA", fill=c["gold"])
-    draw.line([3, 5, 60, 5], fill=c["snow"], width=3)
-    for x in (8, 22, 41, 54):
-        draw.polygon([(x, 39), (x + 3, 39), (x + 1, 45)], fill=c["ice"])
-
-    dome = behind(32, 32)
-    draw = ImageDraw.Draw(dome)
-    draw.ellipse([2, 9, 29, 23], fill=c["iron"], outline=c["night"])
-    draw.ellipse([8, 4, 23, 17], fill=c["iron"], outline=c["night"])
-    draw.arc([10, 6, 21, 15], 180, 290, fill=c["iron_lit"], width=2)
-    draw.line([4, 16, 27, 16], fill=c["iron_lit"])
-    for x in (7, 15, 23):
-        draw.rectangle([x, 18, x + 1, 19], fill=c["gold"])
-
-    drill = behind(64, 96)
-    draw = ImageDraw.Draw(drill)
-    ramp = ("iron", "stone_dark", "stone", "stone_lit", "ice", "stone_lit", "stone", "stone", "stone_dark", "iron")
-    for x in range(5, 59):    # (the body, a cylinder lit from the left)
-        draw.line([x, 32, x, 88], fill=c[ramp[(x - 5) * len(ramp) // 54]])
-    for x in range(3, 61):    # (the bit: a cone, its flutes winding round)
-        top = 2 + abs(x - 31) * 24 // 29
-        for y in range(top, 27):
-            flute = (y * 2 + (x - 3)) % 14
-            shade = "ice" if x < 26 else "stone_lit" if x < 44 else "stone"
-            draw.point((x, y), fill=c["iron"] if flute < 2 else c["snow"] if flute < 4 and x < 31 else c[shade])
-    draw.line([3, 26, 31, 2], fill=c["night"])
-    draw.line([31, 2, 60, 26], fill=c["night"])
-    draw.rectangle([2, 27, 61, 35], fill=c["stone"], outline=c["night"])
-    for x in range(6, 60, 7):
-        draw.rectangle([x, 29, x + 3, 33], fill=c["iron"])
-        draw.line([x, 29, x + 3, 29], fill=c["ice"])
-    draw.line([4, 36, 4, 90], fill=c["night"])
-    draw.line([59, 36, 59, 90], fill=c["night"])
-    draw.ellipse([11, 38, 52, 66], fill=c["iron_lit"], outline=c["night"])    # (the doorway)
-    draw.rectangle([11, 52, 52, 90], fill=c["iron_lit"], outline=c["night"])
-    draw.ellipse([15, 42, 48, 66], fill=c["night"])
-    draw.rectangle([15, 53, 48, 90], fill=c["night"])
-    for x, y in ((7, 42), (56, 42), (7, 62), (56, 62), (7, 80), (56, 80)):
-        draw.rectangle([x, y, x + 1, y + 1], fill=c["ice"])
-    for x, y, w in ((0, 86, 16), (10, 89, 14), (42, 89, 14), (48, 85, 15)):    # (the snow it broke through)
-        draw.polygon([(x, 95), (x + 3, y), (x + w // 2, y + 3), (x + w - 3, y - 2), (x + w, 95)], fill=c["snow"],
-                     outline=c["snow_dark"])
-    draw.rectangle([15, 91, 48, 95], fill=c["snow_mid"])
-
-    foot, _ = canvas(64, 32, c["snow"])    # (the floor at its foot: heaved and cracked snow)
-    for x in (0, 32):
-        foot.paste(ground, (x, 0))
-    draw = ImageDraw.Draw(foot)
-    for x, y in ((0, 0), (9, 4), (22, 7), (36, 6), (50, 2)):
-        draw.polygon([(x, y), (x + 8, y - 2), (x + 14, y + 4), (x + 6, y + 8)], fill=c["snow_mid"], outline=c["snow_dark"])
-        draw.line([x + 2, y, x + 8, y - 1], fill=c["snow"])
-    for a, b in (((6, 10), (2, 19)), ((30, 12), (33, 22)), ((56, 9), (62, 17))):
-        draw.line([a, b], fill=c["snow_dark"])
-
-    return ([sky, ledge_a, ledge_b, hedge, rail, ground, dip, side,
-             side_edge(rail, c["stone"], c["snow"]), side_edge(hedge, c["stone"], c["snow"])]
-            + edge_blocks(ground, c["stone"], c["snow_dark"])
-            + cut(bed) + cut(sign) + cut(dome) + cut(drill) + cut(foot))
 
 
 def dojo_blocks():
@@ -930,7 +765,6 @@ def generate_all_art(out_dir: str) -> None:
         img.save(os.path.join(out_dir, f"{name}.png"), "PNG")
 
     # The stages' background blocks
-    sheet(snow_blocks()).save(os.path.join(out_dir, "snow_blocks.png"), "PNG")
     sheet(dojo_blocks()).save(os.path.join(out_dir, "dojo_blocks.png"), "PNG")
 
 
@@ -958,7 +792,7 @@ def self_test():
             "shogun_idle.png", "shogun_walk_a.png", "shogun_walk_b.png",
             "shogun_charge.png", "shogun_slash.png", "shogun_hurt.png",
             "shogun_down.png",
-            "snow_blocks.png", "dojo_blocks.png",
+            "dojo_blocks.png",
         ]
 
         for filename in required_files:
@@ -985,7 +819,7 @@ def self_test():
                 sys.exit(1)
 
         # A stage's sheet: whole blocks, at most 64 of them, opaque, one palette
-        for name in ["snow_blocks", "dojo_blocks"]:
+        for name in ["dojo_blocks"]:
             img = Image.open(os.path.join(tmpdir, f"{name}.png")).convert("RGBA")
             colours = img.getcolors(1 << 16)
             if img.width != 32 or img.height % 32 or img.height > 64 * 32:

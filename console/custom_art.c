@@ -61,6 +61,11 @@ void custom_art_load(void)
 			for (unsigned tx = 0; tx < 4; tx++)
 			{
 				const unsigned code = set->first_tile_code + kind * 16u + ty * 4u + tx;
+				if (set->tiles != NULL)    /* (generated as the board's tiles) */
+				{
+					memcpy(&game_tiles[(size_t)code * TILE_BYTES], &set->tiles[(kind * 16u + ty * 4u + tx) * TILE_BYTES], TILE_BYTES);
+					continue;
+				}
 				const unsigned cell = set->tile_frame[kind * 4u + (ty / 2u) * 2u + tx / 2u];    /* (the picture is 2x2 cells) */
 				const unsigned quarter = (ty % 2u) * 2u + tx % 2u;
 
@@ -94,5 +99,6 @@ void custom_art_palettes(void)
 	if (loaded->sprite_palette != NULL)
 		put_palette(loaded->sprite_palette_first, loaded->sprite_palette);
 	if (loaded->tile_palette != NULL)
-		put_palette(loaded->tile_palette_first, loaded->tile_palette);
+		for (unsigned n = 0; n < loaded->tile_palettes; n++)
+			put_palette(loaded->tile_palette_first + n * PALETTE_COLOURS, &loaded->tile_palette[n * PALETTE_COLOURS]);
 }

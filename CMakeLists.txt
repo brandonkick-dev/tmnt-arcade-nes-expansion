@@ -180,16 +180,23 @@ endif()
 	foreach(pose idle walk_a walk_b charge slash hurt down)
 		list(APPEND TMNT_SHOGUN_ART ${TMNT_ART_DIR}/art/shogun_${pose}.png)
 	endforeach()
-	add_custom_command(OUTPUT ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h ${TMNT_ART_DIR}/dojo_art.h ${TMNT_ART_DIR}/shogun_art.h
+	# The Snow Park's background is built from the player's own tiles (tools/make_park_art.py, Task 4.21): with the assets
+	# extracted when CMake ran; without them it is plain. A program built with them holds Konami's graphics
+	set(TMNT_ASSETS_DIR ${CMAKE_SOURCE_DIR}/build/assets CACHE PATH "the extracted assets the park's art is built from")
+	set(TMNT_PARK_ASSETS)
+	set(TMNT_PARK_SHEETS)
+	if(EXISTS ${TMNT_ASSETS_DIR}/tiles/tilesets.txt)
+		set(TMNT_PARK_ASSETS --assets ${TMNT_ASSETS_DIR})
+		set(TMNT_PARK_SHEETS ${TMNT_ASSETS_DIR}/tiles/tilesets.txt ${TMNT_ASSETS_DIR}/tiles/area_2.png
+			${TMNT_ASSETS_DIR}/tiles/area_3.png ${TMNT_ASSETS_DIR}/tiles/area_6.png)
+	endif()
+	add_custom_command(OUTPUT ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/park_art.h ${TMNT_ART_DIR}/dojo_art.h ${TMNT_ART_DIR}/shogun_art.h
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${TMNT_ART_DIR}/art
 		COMMAND ${Python3_EXECUTABLE} tools/make_placeholder_art.py --out ${TMNT_ART_DIR}/art
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/tora_art.json ${TMNT_TORA_ART}
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/tora_art.json -o ${TMNT_ART_DIR}/tora_art.h
 			--name tora_art
-		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/snow_art.json
-			${TMNT_ART_DIR}/art/snow_blocks.png
-		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/snow_art.json -o ${TMNT_ART_DIR}/snow_art.h
-			--name snow_art
+		COMMAND ${Python3_EXECUTABLE} tools/make_park_art.py ${TMNT_PARK_ASSETS} --out ${TMNT_ART_DIR}
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/dojo_art.json
 			${TMNT_ART_DIR}/art/dojo_blocks.png
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/dojo_art.json -o ${TMNT_ART_DIR}/dojo_art.h
@@ -197,11 +204,12 @@ endif()
 		COMMAND ${Python3_EXECUTABLE} tools/sprite_packer.py -o ${TMNT_ART_DIR}/shogun_art.json ${TMNT_SHOGUN_ART}
 		COMMAND ${Python3_EXECUTABLE} tools/atlas_to_c.py ${TMNT_ART_DIR}/shogun_art.json -o ${TMNT_ART_DIR}/shogun_art.h
 			--name shogun_art
-		DEPENDS tools/make_placeholder_art.py tools/sprite_packer.py tools/atlas_to_c.py
+		DEPENDS tools/make_placeholder_art.py tools/sprite_packer.py tools/atlas_to_c.py tools/make_park_art.py
+			${TMNT_PARK_SHEETS}
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		COMMENT "Generating the custom stage's placeholder art"
 		VERBATIM)
-	add_custom_target(tmnt_custom_art DEPENDS ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/snow_art.h ${TMNT_ART_DIR}/dojo_art.h ${TMNT_ART_DIR}/shogun_art.h)
+	add_custom_target(tmnt_custom_art DEPENDS ${TMNT_ART_DIR}/tora_art.h ${TMNT_ART_DIR}/park_art.h ${TMNT_ART_DIR}/dojo_art.h ${TMNT_ART_DIR}/shogun_art.h)
 	add_dependencies(tmnt_console_game tmnt_custom_art)
 	target_include_directories(tmnt_console_game PRIVATE ${TMNT_ART_DIR})
 	# The LAN game (guideline 20): arcade-lan, a repository of its own (lan/, or ARCADE_LAN_DIR where it is): without

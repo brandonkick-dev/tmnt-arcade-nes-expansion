@@ -10,8 +10,8 @@
 
 #include "custom_stage.h"    /* (before game.h: ram.h's names are macros) */
 #include "custom_art.h"
+#include "stages/stage_map.h"
 #include "stages/dojo_map.h"
-#include "stages/snow_park_map.h"
 #include "stages/stage_dojo.h"
 #include "stages/stage_snow_park.h"
 #include "game.h"
@@ -19,7 +19,7 @@
 #include <stdio.h>
 
 #include "tora_art.h"
-#include "snow_art.h"
+#include "park_art.h"
 #include "dojo_art.h"
 #include "shogun_art.h"
 #include "bosses/shogun_sprite.h"
@@ -27,7 +27,8 @@
 #define TORA_FIRST_CODE      0x3240u    /* pose p: cells TORA_FIRST_CODE + p * 16 (Bebop's: not in areas 0 and 1) */
 #define TORA_POSES           8u
 #define TORA_PALETTE_FIRST   384u       /* sprite bank 8 */
-#define TILE_PALETTE_FIRST   752u       /* layer B colour 7 (the blocks' attribute); 1 and 2 are the drill's */
+#define TILE_PALETTE_FIRST   752u       /* layer B colour 7 (the Dojo's blocks' attribute) */
+#define PARK_PALETTE_FIRST   640u       /* layer B colour 0: the park's blocks have all 8 */
 #define APRIL_SLOT           47u        /* April's object in areas 0 and 1 (SPIKE_04_HOST) */
 
 /* ---- Stage 101: SNOWY CENTRAL PARK ---- */
@@ -72,7 +73,7 @@ static const uint16_t *const tora_poses[TORA_POSES] = {
 
 static const custom_art_set park_art = {
 	TORA_FIRST_CODE, TORA_POSES, tora_poses, tora_art_cells, tora_art_palette, TORA_PALETTE_FIRST,
-	STAGE_MAP_FIRST_TILE, SNOW_BLOCKS, snow_art_frame_snow_blocks, snow_art_cells, snow_art_palette, TILE_PALETTE_FIRST,
+	STAGE_MAP_FIRST_TILE, PARK_BLOCKS, NULL, NULL, &park_palettes[0][0], PARK_PALETTE_FIRST, PARK_PALETTES, park_tiles,
 };
 
 /* Both stages: the burning building's corridor and apartment (areas 0 and 1), quiet: no April (the object in her slot goes) and
@@ -148,7 +149,7 @@ static const uint16_t *const shogun_poses[SHOGUN_POSE_COUNT] = {
 
 static const custom_art_set dojo_art_set = {    /* (Shogun's cells are Shredder's: not in areas 0 and 1) */
 	SHOGUN_FIRST_CELL, SHOGUN_POSE_COUNT, shogun_poses, shogun_art_cells, shogun_art_palette, SHOGUN_PALETTE_FIRST,
-	STAGE_MAP_FIRST_TILE, DOJO_BLOCKS, dojo_art_frame_dojo_blocks, dojo_art_cells, dojo_art_palette, TILE_PALETTE_FIRST,
+	STAGE_MAP_FIRST_TILE, DOJO_BLOCKS, dojo_art_frame_dojo_blocks, dojo_art_cells, dojo_art_palette, TILE_PALETTE_FIRST, 1u, NULL,
 };
 
 static void dojo_describe(char *text, size_t size)
@@ -156,8 +157,24 @@ static void dojo_describe(char *text, size_t size)
 	describe_stage(text, size, "dojo", (unsigned)dojo.next_wave, (unsigned)dojo.enemies_alive, dojo.camera_x);
 }
 
+/* The park's map is the generated picture's (tools/make_park_art.py): each block its tiles in order, and one of the 8
+   colours in its attribute */
+static void park_build_blocks(uint8_t *blocks)
+{
+	stage_map_blocks(blocks, PARK_BLOCKS);
+	for (unsigned k = 0; k < PARK_BLOCKS; k++)
+		blocks[k * STAGE_BLOCK_BYTES] = (uint8_t)((blocks[k * STAGE_BLOCK_BYTES] & 0x1Fu) | (unsigned)park_colours[k] << 5);
+}
+
+static void park_build_corridor(uint8_t *map)
+{
+	for (unsigned row = 0; row < STAGE_MAP_ROWS; row++)
+		for (unsigned col = 0; col < STAGE_CORRIDOR_COLS; col++)
+			stage_map_set(map, STAGE_CORRIDOR_COLS, col, row, park_layout[row * STAGE_CORRIDOR_COLS + col]);
+}
+
 static const custom_map_def park_map = {
-	SNOW_BLOCKS, snow_map_build_blocks, snow_map_build_corridor, snow_map_build_room,
+	PARK_BLOCKS, park_build_blocks, park_build_corridor, NULL,    /* (one corridor: it has no end room) */
 };
 
 static const custom_map_def dojo_maps = {

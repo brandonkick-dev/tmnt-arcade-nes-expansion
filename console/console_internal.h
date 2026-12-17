@@ -207,8 +207,10 @@ typedef struct
 	unsigned first_tile_code, tile_kinds;    /* kind k (a map's block k): tiles first + k * 16 + ty * 4 + tx */
 	const uint16_t *tile_frame;              /* the sheet's: 4 indexes into tile_cells (2x2 cells) a kind, in order */
 	const uint8_t (*tile_cells)[128];
-	const uint16_t *tile_palette;
+	const uint16_t *tile_palette;            /* 16 colours a palette, one after the other */
 	unsigned tile_palette_first;
+	unsigned tile_palettes;                  /* how many palettes they are */
+	const uint8_t *tiles;                    /* or the kinds' tiles as the board keeps them (no sheet), else NULL */
 } custom_art_set;
 
 typedef struct    /* a stage's maps over areas 0 and 1 (custom/stages/stage_map.h) */
@@ -216,7 +218,7 @@ typedef struct    /* a stage's maps over areas 0 and 1 (custom/stages/stage_map.
 	unsigned blocks;                         /* how many the blocks are */
 	void (*build_blocks)(uint8_t *blocks);
 	void (*build_corridor)(uint8_t *map);    /* area 0's */
-	void (*build_room)(uint8_t *map);        /* area 1's */
+	void (*build_room)(uint8_t *map);        /* area 1's, or NULL */
 } custom_map_def;
 
 typedef struct

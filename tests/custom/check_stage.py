@@ -14,7 +14,8 @@
 1. SNOWY CENTRAL PARK from the menu (UP twice: the Dojo is the last) is custom stage 101, one corridor in area 0 from
    start to boss (Bolt 04 Task 4.17): no intro or title card, no fire, no April, no cries, no missiles, no drill, nothing
    from the area's spawn list; its three waves hold the camera at 384, 832 and 1280 (WIDE 0 and 3), which never passes
-   1568, and there Tora comes in with the boss music. Each stage is drawn with its own blocks and map (Task 4.12).
+   1568, and there Tora comes in with the boss music. Each stage is drawn with its own blocks and map (Task 4.12); the park's is
+compared pixel for pixel with the one tools/make_park_art.py built (Task 4.21).
 
 2. After that stage and a quit, area 2 started from the level select is the street as it is in a game that never
    played the stage: the building's wall, as pictures, is the same pixels (the art and the map are put back). And area 0,
@@ -34,6 +35,7 @@ read them afterwards: the test takes about as long as the longest run, not their
 
 Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
 """
+import json
 import os
 import re
 import subprocess
@@ -63,6 +65,8 @@ SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB
 PARK_TRIGGERS = {1: 384, 2: 832, 3: 1280}    # the Snow stage's waves' cameras
 DOJO_TRIGGERS = {1: 256, 2: 704, 3: 1152}
 CORRIDOR_END = 1568    # the camera at a corridor's end, where its boss is
+PARK_ROWS = slice(56, 110)    # the screen's lines with the park's skyline and bushes
+PARK_LEFT, PARK_TOP, PARK_SLACK = 6, 16, 4
 
 # the frames dumped, where both a run and its check need them
 SHOGUN_DUMPS = list(range(8670, 8750, 10)) + list(range(8750, 11151, 50))    # (64 dumps a run at most)
@@ -177,7 +181,11 @@ def check(runs, work, source):
     failures = []
     sys.path.insert(0, os.path.join(source, "tools"))
     sys.dont_write_bytecode = True    # (nothing written into the source's tools)
-    from make_placeholder_art import CLOTH, DOJO, SNOW, VEST    # (the colours of the stages' blocks and the boss)
+    from make_placeholder_art import CLOTH, DOJO, VEST    # (the colours of the Dojo's blocks and the bosses)
+    built = os.path.join(work, os.pardir, "gen")    # (the park's, as tools/make_park_art.py built it)
+    with open(os.path.join(built, "park_colours.json")) as colours:
+        SNOW = dict(enumerate(json.load(colours)))
+    park_map = np.array(Image.open(os.path.join(built, "park_map.png")).convert("RGB")).astype(int)
 
     def flames(picture):    # the fire's pixels along the bottom of the screen
         red, green, blue = (picture[190:224, :, n] for n in range(3))
@@ -232,6 +240,15 @@ def check(runs, work, source):
             drawn = our_pixels(pictures[frame][64:224], DOJO if custom_id == 102 else SNOW)
             if scene == 4 and pictures[frame].any() and drawn < 0.7:
                 problems.append(f"frame {frame}: only {drawn:.0%} of the background is the stage's own")
+            # the park as built (tools/make_park_art.py): the skyline, the bushes and the drill, pixel for pixel where
+            # the map has them (screen column x is the map's screen - PARK_LEFT + x, screen line y its y + PARK_TOP)
+            if custom_id == 101 and wide == 0 and scene == 4 and pictures[frame].any():
+                at = pictures[frame][PARK_ROWS, 8:] >> 3
+                lines = park_map[PARK_ROWS.start + PARK_TOP:PARK_ROWS.stop + PARK_TOP] >> 3
+                same = max(float((at == lines[:, x:x + 312]).all(axis=2).mean())    # (the text's scroll can be a step off)
+                           for x in range(screen - PARK_LEFT + 8 - PARK_SLACK, screen - PARK_LEFT + 9 + PARK_SLACK))
+                if same < 0.85:    # (the rest is whoever jumps that high)
+                    problems.append(f"frame {frame}: only {same:.0%} of the skyline and bushes are the park's map's")
             if camera == CORRIDOR_END and re.search(r"tora health|shogun hit points", seen[frame]):
                 ended += 1
         if held != {1, 2, 3}:

@@ -40,7 +40,7 @@ void custom_map_install(void)
 	const custom_stage_ops *ops = custom_stage_on();
 	const custom_map_def *def = ops != NULL ? ops->map : NULL;
 
-	if (def == NULL || def->blocks > STAGE_BLOCKS_MAX || area > ROOM_AREA)
+	if (def == NULL || def->blocks > STAGE_BLOCKS_MAX || area > ROOM_AREA || (area == ROOM_AREA && def->build_room == NULL))
 	{
 		if (installed)    /* (a game after the stage's: the overlays go) */
 		{
