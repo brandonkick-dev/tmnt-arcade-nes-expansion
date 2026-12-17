@@ -116,7 +116,7 @@ def write_scripts(work):
         "idle": alone + every_30(1400, 7500, 1),    # (attacks only until the drill is landing)
         "corridor_dojo": alone + every_30(1400, 7600, 1) + ["7600 release right1\n"],
         "idle_dojo": alone + every_30(1400, 6750, 1),    # (attacks only until Shogun is about to come in)
-        "pair_dojo": pair + every_30(1400, 14181, 2),    # (to just before the menu)
+        "pair_dojo": pair + every_30(1400, 14001, 2),    # (to just before the menu)
         "two": pair + every_30(1400, 10681, 2),    # (to just before the menu)
     }
     os.makedirs(work, exist_ok=True)
@@ -147,9 +147,9 @@ def start_runs(pool, headless, assets, source, work):
     play("fight", "console/snow_park.txt", 10500, [8000, 10150, 10400], snow_play, True)
     play("fight2", "console/snow_park.txt", 10500, [8000], snow_play, True)
     play("idle", "custom/stage.actions", IDLE_DUMPS[-1] + 10, IDLE_DUMPS, made["idle"])
-    play("dojo_fight", "console/dojo.txt", 11200, [8500, 10900, 11150], dojo_play, True)
-    play("dojo_fight2", "console/dojo.txt", 11200, [8500], dojo_play, True)
-    play("pair_dojo", "custom/dojo.actions", 14410, [8600, 14400], made["pair_dojo"])
+    play("dojo_fight", "console/dojo.txt", 11500, [8500, 11200, 11450], dojo_play, True)
+    play("dojo_fight2", "console/dojo.txt", 11500, [8500], dojo_play, True)
+    play("pair_dojo", "custom/dojo.actions", 14110, [8600, 14100], made["pair_dojo"])
     play("shogun", "custom/dojo.actions", SHOGUN_DUMPS[-1] + 10, SHOGUN_DUMPS, made["idle_dojo"])
     for wide, name in ((None, "dojo_corridor"), (3, "dojo_corridor_wide")):
         play(name, "custom/dojo.actions", 7710, CORRIDOR_DUMPS + DOJO_LATER, made["corridor_dojo"], wide=wide)
@@ -292,6 +292,19 @@ def check(runs, work, source):
         if hurt and int(health.group(1)) >= 48:
             failures.append(f"{where}: Tora takes no hits: {text}")
 
+    # a swipe or a strike that lands takes a bar off the idle turtle (or its last, and it comes back with all ten)
+    def takes_bars(who, seen, count):
+        taken = []
+        frames = sorted(seen)
+        for before, after in zip(frames, frames[1:]):
+            hits = [re.search(count + r" (\d+)", seen[n]) for n in (before, after)]
+            bars = [re.search(r"bars (\d+)", seen[n]) for n in (before, after)]
+            if all(hits) and all(bars) and int(hits[1].group(1)) > int(hits[0].group(1)):
+                was, now = (int(b.group(1)) for b in bars)
+                taken.append(now < was or (was <= 1 and now == 10))
+        if not taken or not all(taken):
+            failures.append(f"{who}'s {count.split()[-1]} takes no health: {taken.count(False)} of {len(taken)} hits seen")
+
     def on_menu(where, text):
         if "page menu" not in text or "custom stage" in text:
             failures.append(f"{where}: the boss's defeat did not end the game on the menu with the stage off: {text or '?'}")
@@ -334,6 +347,7 @@ def check(runs, work, source):
         failures.append(f"Shogun is drawn in only {drawn} of {len(SHOGUN_DUMPS)} dumps")
     if not last or int(last.group(4)) < 1 or int(last.group(5)) < 1:
         failures.append("Shogun against an idle turtle: a strike and a charge that hurt: " + text)
+    takes_bars("Shogun", boss, "hurt by strike")
 
     # the Dojo as committed (tests/console/dojo.txt and dojo_play.txt), twice: the same hashes; Shogun is in and hurt, and
     # his defeat ends the game on the menu
@@ -351,13 +365,13 @@ def check(runs, work, source):
             if first.read() != second.read():
                 failures.append(f"the Dojo fight: two runs of the same script have different {kind} hashes")
     shogun_hurt("the Dojo fight, frame 8500", one.get(8500, ""))
-    on_menu("the Dojo fight, frame 10900", one.get(10900, ""))
-    on_menu("the Dojo fight, frame 11150", one.get(11150, ""))    # (left alone, the menu goes on to the attract demo)
+    on_menu("the Dojo fight, frame 11200", one.get(11200, ""))
+    on_menu("the Dojo fight, frame 11450", one.get(11450, ""))    # (left alone, the menu goes on to the attract demo)
     duo, _ = runs["pair_dojo"].result()
     if "slots 1 0 -1 -1" not in duo.get(8600, ""):
         failures.append("two players: not both in the Dojo at frame 8600: " + duo.get(8600, "?"))
     shogun_hurt("two players, frame 8600", duo.get(8600, ""))
-    on_menu("two players, frame 14400", duo.get(14400, ""))
+    on_menu("two players, frame 14100", duo.get(14100, ""))
 
     # the Snow stage's scripted run (tests/console/snow_park*.txt), twice: the same hashes
     fight, _ = runs["fight"].result()
@@ -381,6 +395,7 @@ def check(runs, work, source):
     swipe, ball = (int(found.group(1)), int(found.group(2))) if found else (0, 0)
     if swipe < 1 or ball < 1:
         failures.append(f"Tora's attacks on an idle turtle by frame 9400: swipe {swipe}, ball {ball}: " + text)
+    takes_bars("Tora", idle, "hurt by swipe")
     # the ball falling on him, well above his head (white where only the sky and the far skyline are)
     falls = [int((idle_shown[n][40:100] == 255).all(axis=2).sum()) for n in IDLE_DUMPS
              if (at := re.search(r"ice 1 at (\d+)", idle.get(n, ""))) and 80 <= int(at.group(1)) <= 140]

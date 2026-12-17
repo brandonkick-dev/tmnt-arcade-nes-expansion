@@ -50,7 +50,7 @@
 #define TURTLE_ATTACKING    4u
 #define TURTLE_FACING_LEFT  0x40u
 #define HIT_ROUTINE         4u       /* a turtle's hit routine */
-#define SWIPE_DAMAGE       3         /* of a turtle's 3 per bar */
+#define SWIPE_DAMAGE       3         /* of a turtle's 3 per bar: one bar */
 #define BALL_DAMAGE        2
 #define SWIPE_REACTION     4u        /* knocked down */
 #define BALL_REACTION      4u
@@ -199,7 +199,9 @@ static void tora_boss_draw(void)
 			TORA_FIRST_CELL, TORA_SPRITE_BANK, false);
 }
 
-/* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health. */
+/* A turtle's hit, as check_attacks does it: its hit routine, the attacker's reaction, and the damage from its health. The
+   damage is taken from the bar's thirds ('health'); when they run out a bar goes, and turtle_hit fills the thirds again
+   as the reaction ends. With no bar left the turtle is out */
 static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
 {
 	OBJECT(turtle)->flags &= (uint8_t)~TURTLE_HITTABLE;
@@ -208,7 +210,14 @@ static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool 
 	OBJECT(turtle)->state = 0u;
 	OBJECT(turtle)->turtle.hit_by = OBJECT_ADDRESS(ATTACKER_OBJECT);
 	OBJECT(turtle)->hit = (uint8_t)(reaction | (thrown_right ? KNOCK_RIGHT : 0u));
-	OBJECT(turtle)->health = OBJECT(turtle)->health > damage ? (uint8_t)(OBJECT(turtle)->health - damage) : 0u;
+	if (OBJECT(turtle)->health > damage)
+		OBJECT(turtle)->health = (uint8_t)(OBJECT(turtle)->health - damage);
+	else
+	{
+		OBJECT(turtle)->health = 0u;
+		if (OBJECT(turtle)->health_bars > 0u)
+			OBJECT(turtle)->health_bars--;
+	}
 }
 
 /* A boss's attack against the turtles: the first it reaches is hurt (as check_attacks does: one a frame); true if one was.

@@ -92,9 +92,10 @@ static void quiet_host(void)
 /* The glue's own state of a stage, for the test */
 static void describe_stage(char *text, size_t size, const char *name, unsigned wave, unsigned alive, int32_t camera)
 {
-	snprintf(text, size, ", %s wave %u alive %u camera %d scene %u strays %u cried %u idle %u drill %d screen %u music %u",
+	snprintf(text, size, ", %s wave %u alive %u camera %d scene %u strays %u cried %u idle %u drill %d screen %u music %u bars %u",
 		name, wave, alive, (int)(camera >> 8), (unsigned)scene, custom_glue_strays(), (unsigned)balloons_said,
-		(unsigned)hurry_time, (int)(int8_t)drill_arrival, (unsigned)(LAYER(LAYER_B)->x >> 8), (unsigned)music);
+		(unsigned)hurry_time, (int)(int8_t)drill_arrival, (unsigned)(LAYER(LAYER_B)->x >> 8), (unsigned)music,
+		(unsigned)OBJECT(OBJECT_ADDRESS(0))->health_bars);
 }
 
 static void park_describe(char *text, size_t size)
