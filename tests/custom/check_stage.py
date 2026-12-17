@@ -33,6 +33,8 @@ compared pixel for pixel with the one tools/make_park_art.py built (Task 4.21).
 The headless games run side by side, one a core (each writes only into its own folder under WORK_DIR), and the checks
 read them afterwards: the test takes about as long as the longest run, not their sum.
 
+6. A turtle walks into a snow-covered hole (Task 4.22): a bar lost, it climbs out, the hole stays black.
+
 Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
 """
 import json
@@ -65,8 +67,10 @@ SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB
 PARK_TRIGGERS = {1: 384, 2: 832, 3: 1280}    # the Snow stage's waves' cameras
 DOJO_TRIGGERS = {1: 256, 2: 704, 3: 1152}
 CORRIDOR_END = 1568    # the camera at a corridor's end, where its boss is
+HOLE_LINES = slice(176, 208)    # the screen's lines with floor row 1's holes
 PARK_ROWS = slice(56, 110)    # the screen's lines with the park's skyline and bushes
 PARK_LEFT, PARK_TOP, PARK_SLACK = 6, 16, 4
+HOLE_WALK_DUMPS = [1174, 1210, 1282, 1366, 1450]    # (a turtle walks into the first hole on its row)
 
 # the frames dumped, where both a run and its check need them
 SHOGUN_DUMPS = list(range(8670, 8750, 10)) + list(range(8750, 11151, 50))    # (64 dumps a run at most)
@@ -122,7 +126,8 @@ def write_scripts(work):
         "corridor_dojo": corridor,
         "idle_dojo": alone + every_30(1400, 8400, 1),    # (attacks only until Shogun is about to come in)
         "pair_dojo": pair + every_30(1400, 15481, 2),    # (to just before the menu)
-        "two": pair + every_30(1400, 11200, 2),    # (to just before the menu)
+        "two": pair + every_30(1400, 10880, 2),    # (to just before the menu)
+        "hole": ["900 hold up1\n", "906 release up1\n", "920 hold right1\n"],    # (along the first holes' row)
     }
     os.makedirs(work, exist_ok=True)
     paths = {}
@@ -147,10 +152,11 @@ def start_runs(pool, headless, assets, source, work):
     play("corridor", "custom/corridor.actions", QUIT_FRAME + 10, CORRIDOR_DUMPS + [QUIT_FRAME], made["corridor"])
     play("corridor_wide", "custom/stage.actions", WIDE_BOSS_FRAME + 10, CORRIDOR_DUMPS + [WIDE_BOSS_FRAME],
          made["corridor"], wide=3)
+    play("hole", "custom/corridor.actions", HOLE_WALK_DUMPS[-1] + 10, HOLE_WALK_DUMPS, made["hole"])
     play("fresh_first", "custom/fresh_first.actions", FRESH_FRAME + 10, [FRESH_FRAME])
-    play("two", "custom/stage.actions", 11290, [10000, 11280], made["two"])
-    play("fight", "console/snow_park.txt", 10900, [9600, 10550, 10800], snow_play, True)
-    play("fight2", "console/snow_park.txt", 10900, [9600], snow_play, True)
+    play("two", "custom/stage.actions", 11010, [10000, 11000], made["two"])
+    play("fight", "console/snow_park.txt", 11200, [9600, 11000, 11150], snow_play, True)
+    play("fight2", "console/snow_park.txt", 11200, [9600], snow_play, True)
     play("idle", "custom/stage.actions", IDLE_DUMPS[-1] + 10, IDLE_DUMPS, made["idle"])
     play("dojo_fight", "console/dojo.txt", 14000, [10000, 13450, 13700], dojo_play, True)
     play("dojo_fight2", "console/dojo.txt", 14000, [10000], dojo_play, True)
@@ -256,6 +262,39 @@ def check(runs, work, source):
         if ended == 0:
             problems.append("the boss never came in at the corridor's end")
         failures.extend(f"{where}, {problem}" for problem in problems[:6])
+
+    # a snow-covered hole (Task 4.22), the arcade's manhole: a turtle that walks in loses a bar, climbs out and goes on;
+    # the hole has its snow before and is black from then on (the blocks tools/make_park_art.py built)
+    walked, shown_walk = runs["hole"].result()
+    sheet = np.array(Image.open(os.path.join(built, "park_holes.png")).convert("RGB")).astype(int)
+    covered, opened = sheet[:, 0:64] >> 3, sheet[:, 64:128] >> 3    # (floor row 1's)
+    told = {}
+    for frame in HOLE_WALK_DUMPS:
+        found = re.search(r"camera (\d+) .*screen (\d+) .*bars (\d+) holes (\d+)", walked.get(frame, ""))
+        if not found:
+            failures.append(f"a turtle in a hole, frame {frame}: no stage text: " + walked.get(frame, "?"))
+            continue
+        told[frame] = tuple(int(n) for n in found.groups())
+
+    def hole_like(frame, blocks):    # (the first hole of that row is the map's columns 17 and 18)
+        left = 17 * 32 - (told[frame][1] - PARK_LEFT)
+        at = shown_walk[frame][HOLE_LINES] >> 3
+        return max((float((at[:, x:x + 64] == blocks).all(axis=2).mean())
+                    for x in range(left - PARK_SLACK, left + PARK_SLACK + 1) if 0 <= x <= at.shape[1] - 64), default=0.0)
+
+    if len(told) == len(HOLE_WALK_DUMPS):
+        bars = [told[n][2] for n in HOLE_WALK_DUMPS]
+        if bars[0] != 10 or bars[-1] != 9:
+            failures.append(f"a turtle in a hole: its bars {bars}, expected 10 down to 9")
+        if told[1174][3] != 0 or told[1450][3] != 2:
+            failures.append(f"a turtle in a hole: holes open {told[1174][3]} before and {told[1450][3]} after, expected 0 and 2")
+        if told[1450][0] <= told[1210][0]:
+            failures.append(f"a turtle in a hole does not come back and walk on: camera {told[1210][0]}, {told[1450][0]}")
+        if hole_like(1174, covered) < 0.95:
+            failures.append(f"the hole has no snow before the fall: {hole_like(1174, covered):.0%}")
+        for frame in (1366, 1450):
+            if hole_like(frame, opened) < 0.95:
+                failures.append(f"the hole is not black after the fall, frame {frame}: {hole_like(frame, opened):.0%}")
 
     # TMNT_PLAYTEST=1: each wave one enemy, the three still holding the camera, and the boss reached
     short, _ = runs["playtest"].result()
@@ -395,8 +434,8 @@ def check(runs, work, source):
             if one.read() != two.read():
                 failures.append(f"the Snow stage's run: two runs of the same script have different {kind} hashes")
     boss_in("the Snow stage's run, frame 9600", fight.get(9600, ""), True)
-    on_menu("the Snow stage's run, frame 10550", fight.get(10550, ""))
-    on_menu("the Snow stage's run, frame 10800", fight.get(10800, ""))
+    on_menu("the Snow stage's run, frame 11000", fight.get(11000, ""))
+    on_menu("the Snow stage's run, frame 11150", fight.get(11150, ""))
     wide_seen, _ = runs["corridor_wide"].result()
     boss_in(f"WIDE 3, frame {WIDE_BOSS_FRAME}", wide_seen.get(WIDE_BOSS_FRAME, ""), False)
 
@@ -423,7 +462,7 @@ def check(runs, work, source):
     if "slots 1 0 -1 -1" not in pair.get(10000, ""):
         failures.append("two players: not both in the stage at frame 10000: " + pair.get(10000, "?"))
     boss_in("two players, frame 10000", pair.get(10000, ""), True)
-    on_menu("two players, frame 11280", pair.get(11280, ""))
+    on_menu("two players, frame 11000", pair.get(11000, ""))
 
     for failure in failures:
         print("FAIL:", failure)

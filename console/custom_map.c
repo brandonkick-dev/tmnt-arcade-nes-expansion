@@ -35,6 +35,15 @@ void custom_map_redraw(void)
 	save_layer_b();
 }
 
+void custom_map_set(unsigned col, unsigned row, unsigned block)
+{
+	if (!installed || area == ROOM_AREA)
+		return;
+	stage_map_set(map, STAGE_CORRIDOR_COLS, col, row, block);
+	assets_set_overlay(MAP_SLOT, MAP_ADDRESS, map, sizeof(map));    /* (it keeps a copy of its own) */
+	custom_layer_b_columns((int)col * 32, 32);    /* (on screen: in the ring) */
+}
+
 void custom_map_install(void)
 {
 	const custom_stage_ops *ops = custom_stage_on();

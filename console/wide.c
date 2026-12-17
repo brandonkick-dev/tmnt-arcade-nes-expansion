@@ -1125,6 +1125,15 @@ static void draw_wide_layer(uint32_t codes)
 	}
 }
 
+/* 'width' pixels of layer B's map from 'first', drawn again into the ring where they are (a custom stage's block
+   changed under a camera that has scrolled: drawing the whole layer is for an area's start) */
+void custom_layer_b_columns(int first, int width)
+{
+	load_layer_b();
+	for (int column = first & ~7; column < first + width; column += 8)
+		draw_column(WORKING_LAYER, LAYER_B_TILES, column, CODES_PLAIN);
+}
+
 void draw_new_row_and_column(void)
 {
 	original_draw_new_row_and_column();

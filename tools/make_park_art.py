@@ -24,6 +24,7 @@ WALL_X = 57 * 32 + 10           # where the end wall begins at the back of the f
 DRILL_LEFT = 53 * 32 + 8
 TOP = 16                        # screen line y is the map picture's line y + TOP
 MAX_BLOCKS, MAX_PALETTES = 64, 8
+HOLE_PHASE, HOLE_ROWS = 1, (1, 2)    # where a hole can be (custom/stages/snow_holes.h): its column in 4, its floor row
 
 # how light each of a source's pens is in the arcade (measured from its frames): its recolouring keeps that order
 BRICK_PENS = {1: 99, 2: 115, 3: 140, 6: 89, 7: 123, 8: 172, 9: 131, 10: 181, 11: 220, 12: 87, 13: 62, 14: 149, 15: 198}
@@ -309,6 +310,21 @@ def shrink(counts, limit):
     return counts, became
 
 
+def hole(block_pair, opened):
+    """A hole in two blocks of floor: a hollow of snow over it, or open and black"""
+    d = ImageDraw.Draw(block_pair)
+    if opened:
+        d.ellipse([11, 9, 52, 23], fill=(128, 152, 192))
+        d.ellipse([13, 11, 50, 22], fill=(8, 8, 16))
+        d.arc([13, 11, 50, 22], 20, 160, fill=(80, 96, 136), width=2)
+        d.arc([11, 9, 52, 24], 20, 160, fill=white)
+    else:
+        d.ellipse([12, 10, 51, 22], fill=(200, 216, 240))
+        d.arc([12, 10, 51, 22], 185, 355, fill=(152, 176, 216), width=2)
+        d.arc([12, 10, 51, 23], 20, 160, fill=white)
+    return block_pair
+
+
 def reduce(blocks):
     """A palette of 16 colours at most for each block, 8 in all at most: (the palettes, each block's, its pens).
     Blocks are put in one group two at a time, those with the fewest colours between them first"""
@@ -366,13 +382,22 @@ def build(assets):
                 known[key] = len(blocks)
                 blocks.append(block.copy())
             layout.append(known[key])
+    # the holes' blocks, over the floor where one can be: [row][covered, open][left, right]
+    holes = []
+    for row in HOLE_ROWS:
+        y, x = (ROWS - 1 - row) * 32, HOLE_PHASE * 32
+        for opened in (False, True):
+            pair = np.array(hole(bg.crop((x, y, x + 64, y + 32)), opened)) >> 3
+            for half in (pair[:, :32], pair[:, 32:]):
+                holes.append(len(blocks))
+                blocks.append(half.copy())
     if len(blocks) > MAX_BLOCKS:
         raise SystemExit(f"the park is {len(blocks)} blocks, {MAX_BLOCKS} at most")
     palettes, chosen, pens = reduce(blocks)
-    return palettes, chosen, pens, layout, bg
+    return palettes, chosen, pens, layout, bg, holes
 
 
-def write(out, palettes, chosen, pens, layout, bg):
+def write(out, palettes, chosen, pens, layout, bg, holes):
     os.makedirs(out, exist_ok=True)
 
     def numbers(values):
@@ -392,12 +417,19 @@ def write(out, palettes, chosen, pens, layout, bg):
     lines += ["};", "", "/* row 0 the bottom */", f"static const uint8_t park_layout[{ROWS}u * {COLS}u] = {{"]
     for row in range(ROWS):
         lines.append("\t" + numbers(layout[row * COLS:(row + 1) * COLS]) + ",")
+    lines += ["};", "", "/* the holes' blocks: floor row 1 then 2, covered then open, left then right */",
+              f"#define PARK_HOLE_PHASE  {HOLE_PHASE}",
+              "static const uint8_t park_holes[2][2][2] = {"]
+    for row in range(2):
+        lines.append("\t{ { " + numbers(holes[row * 4:row * 4 + 2]) + " }, { " + numbers(holes[row * 4 + 2:row * 4 + 4]) + " } },")
     lines.append("};")
     with open(os.path.join(out, "park_art.h"), "w") as header:
         header.write("\n".join(lines) + "\n")
     shown = sorted({tuple(v << 3 | v >> 2 for v in colour) for palette in palettes for colour in palette})
     with open(os.path.join(out, "park_colours.json"), "w") as colours:    # (for tests/custom/check_stage.py)
         json.dump(shown, colours)
+    with open(os.path.join(out, "park_holes.json"), "w") as found:
+        json.dump(holes, found)
     # the whole map as the board shows it, for the same test
     colour = np.array([[c for c in palette] + [(0, 0, 0)] * (16 - len(palette)) for palette in palettes], np.uint8)
     picture = np.zeros((ROWS * 32, COLS * 32, 3), np.uint8)
@@ -406,6 +438,11 @@ def write(out, palettes, chosen, pens, layout, bg):
         rgb = colour[chosen[block]][pens[block]]
         picture[y:y + 32, x:x + 32] = rgb << 3 | rgb >> 2
     Image.fromarray(picture).save(os.path.join(out, "park_map.png"))
+    sheet = np.zeros((32, 32 * len(holes), 3), np.uint8)
+    for n, block in enumerate(holes):
+        rgb = colour[chosen[block]][pens[block]]
+        sheet[:, n * 32:n * 32 + 32] = rgb << 3 | rgb >> 2
+    Image.fromarray(sheet).save(os.path.join(out, "park_holes.png"))
 
 
 def main():

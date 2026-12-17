@@ -28,6 +28,7 @@
 #define TURTLE_OBJECTS          4u
 #define IDLE_OBJECT_SLOT        40u      /* an object of kind 0 the areas start with, nothing of it on the screen */
 #define DRILL_BOSS_KIND         0x11u    /* Rocksteady, out of area 1's drill (start_rocksteady) */
+#define STAGE_TRIGGER_KIND      0x3Fu    /* the open manhole, used as the park's holes' trigger */
 #define DRILL_NO_STEP           5u       /* a drill_arrival_step run_drill_arrival does nothing on */
 #define BOSS_MUSIC              0x64u    /* as the game starts it for its own */
 #define END_WALL_AHEAD          (128 << 8)
@@ -143,6 +144,35 @@ static void count_defeated(const custom_stage_ops *ops)
 		else
 			index++;
 	}
+}
+
+/* One of the arcade's own objects, put at a place on the screen (the board's screen x and y), where it then stays in the
+   level: from the game's free objects, or 0 */
+uint32_t custom_glue_place_object(uint8_t kind, int screen_x, int screen_y)
+{
+	uint32_t object = 0, is_free = 0;
+
+	if (soldier_record == 0)
+		return 0;
+	object_loop_slot = spawn_offset(soldier_record);
+	take_free_object(soldier_record, &object, &is_free);
+	if (!is_free)
+		return 0;
+	OBJECT(object)->flags = 1u;
+	OBJECT(object)->contacts = 0u;
+	OBJECT(object)->kind = kind;
+	OBJECT(object)->parameter = 0u;
+	OBJECT(object)->routine = 0u;
+	OBJECT(object)->state = 0u;
+	OBJECT(object)->hit_routine = 0u;
+	OBJECT(object)->colour = 0xFFu;
+	OBJECT(object)->animation_delay = 0u;
+	OBJECT(object)->throw = 0u;
+	OBJECT(object)->height_whole = 0u;
+	OBJECT(object)->height &= 0xFF00u;
+	OBJECT(object)->x = (spawn_x & ~0xFFu) + (uint32_t)((screen_x - 0x1A0) * 256);
+	OBJECT(object)->y = (spawn_y & ~0xFFu) + (uint32_t)((screen_y - 0x100) * 256);
+	return object;
 }
 
 static void start_boss(void)
@@ -296,7 +326,8 @@ unsigned custom_glue_strays(void)
 
 		for (int index = 0; index < tracked_count; index++)
 			waves_own = waves_own || tracked[index] == object;
-		if (slot != IDLE_OBJECT_SLOT && !waves_own && (OBJECT(object)->flags & 1u) != 0u)
+		if (slot != IDLE_OBJECT_SLOT && !waves_own && (OBJECT(object)->flags & 1u) != 0u
+			&& OBJECT(object)->kind != STAGE_TRIGGER_KIND)    /* (the stage's holes) */
 			strays++;
 	}
 	return strays;

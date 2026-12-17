@@ -257,6 +257,9 @@ const custom_stage_ops *custom_stage_ops_current(void);       /* the selected st
 void custom_glue_area_start(void);
 void custom_glue_spawn(void);
 void custom_glue_after_turtles(void);
+uint32_t custom_glue_place_object(uint8_t kind, int screen_x, int screen_y);    /* an arcade object of the stage's own, or 0 */
+void custom_map_set(unsigned col, unsigned row, unsigned block);    /* (custom_map.c) one block of area 0's map, drawn */
+void custom_layer_b_columns(int first, int width);    /* (wide.c) columns of layer B's map, drawn again */
 unsigned custom_glue_strays(void);    /* live objects that are neither turtles nor the waves' enemies (for the test) */
 
 /* The custom stage is over (menu.c): stopped, its art restored, the level select's area as the player had it */

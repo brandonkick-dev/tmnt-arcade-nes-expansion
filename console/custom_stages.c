@@ -12,11 +12,13 @@
 #include "custom_art.h"
 #include "stages/stage_map.h"
 #include "stages/dojo_map.h"
+#include "stages/snow_holes.h"
 #include "stages/stage_dojo.h"
 #include "stages/stage_snow_park.h"
 #include "game.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "tora_art.h"
 #include "park_art.h"
@@ -35,9 +37,14 @@
 
 static snow_park_state park;
 
+static snow_holes holes;                      /* which have lost their snow (snow_holes.h) */
+static uint32_t hole_objects[SNOW_HOLES];    /* each one's trigger, once placed */
+
 static void park_reset(void)
 {
 	snow_park_reset(&park);
+	snow_holes_reset(&holes);
+	memset(hole_objects, 0, sizeof(hole_objects));
 }
 
 static unsigned park_wave_step(int32_t camera)
@@ -90,6 +97,80 @@ static void quiet_host(void)
 	hurry_time = 0u;
 }
 
+/* The park's snow-covered holes (snow_holes.h): each is the arcade's open manhole, an object nobody sees that a turtle
+   falls into, over the hole drawn in the map */
+#define MANHOLE_KIND        0x3Fu    /* scenery_open_manhole_start */
+#define MANHOLE_REACTION    12u      /* a turtle's: in a manhole */
+#define HOLE_SCREEN_LEFT    6        /* the screen's column 0 is the map's (layer B's x - this) ... */
+#define HOLE_SCREEN_X       0x60     /* ... at this board screen x */
+#define TURTLES             4u
+
+_Static_assert(PARK_HOLE_PHASE == SNOW_HOLE_PHASE, "the park's art has its holes' blocks for another column");
+
+static void park_hole_blocks(uint8_t *map, unsigned hole)
+{
+	const snow_hole *at = &snow_hole_places[hole];
+	const uint8_t *blocks = park_holes[at->row - 1u][0];    /* (a map is new: under snow) */
+
+	stage_map_set(map, STAGE_CORRIDOR_COLS, at->col, at->row, blocks[0]);
+	stage_map_set(map, STAGE_CORRIDOR_COLS, at->col + 1u, at->row, blocks[1]);
+}
+
+/* Each hole's trigger, there while a turtle is near it and gone after */
+static void park_hole_triggers(void)
+{
+	const int left = (int)(LAYER(LAYER_B)->x >> 8) - HOLE_SCREEN_LEFT;    /* (the map's x at board screen x 0x60) */
+
+	for (unsigned n = 0; n < SNOW_HOLES; n++)
+	{
+		bool wanted = false;
+
+		for (uint32_t slot = 0; slot < TURTLES; slot++)
+		{
+			const uint32_t turtle = OBJECT_ADDRESS(slot);
+
+			wanted = wanted || ((OBJECT(turtle)->flags & 1u) != 0u && snow_hole_near(n,
+				(int)(int16_t)OBJECT(turtle)->screen_x - HOLE_SCREEN_X + left, (int)(OBJECT(turtle)->y >> 8)));
+		}
+		if (wanted && hole_objects[n] == 0)
+			hole_objects[n] = custom_glue_place_object(MANHOLE_KIND, HOLE_SCREEN_X + snow_hole_centre(n) - left,
+				(int)SNOW_HOLE_DEPTH(snow_hole_places[n].row));
+		else if (!wanted && hole_objects[n] != 0)
+		{
+			if (OBJECT(hole_objects[n])->kind == MANHOLE_KIND)    /* (not another's by now) */
+				OBJECT(hole_objects[n])->flags = 0u;
+			hole_objects[n] = 0;
+		}
+	}
+}
+
+static void park_holes_step(void)
+{
+	park_hole_triggers();
+	for (uint32_t slot = 0; slot < TURTLES; slot++)
+	{
+		const uint32_t turtle = OBJECT_ADDRESS(slot);
+
+		if ((OBJECT(turtle)->flags & 1u) == 0u || OBJECT(turtle)->turtle.hit_reaction != MANHOLE_REACTION)
+			continue;
+		for (unsigned n = 0; n < SNOW_HOLES; n++)
+			if (hole_objects[n] != 0 && OBJECT(turtle)->turtle.hit_by == hole_objects[n] && snow_holes_open(&holes, n))
+			{
+				const snow_hole *at = &snow_hole_places[n];
+				const uint8_t *blocks = park_holes[at->row - 1u][1];
+
+				custom_map_set(at->col, at->row, blocks[0]);
+				custom_map_set(at->col + 1u, at->row, blocks[1]);
+			}
+	}
+}
+
+static void park_host(void)
+{
+	quiet_host();
+	park_holes_step();
+}
+
 /* The glue's own state of a stage, for the test */
 static void describe_stage(char *text, size_t size, const char *name, unsigned wave, unsigned alive, int32_t camera)
 {
@@ -102,6 +183,10 @@ static void describe_stage(char *text, size_t size, const char *name, unsigned w
 static void park_describe(char *text, size_t size)
 {
 	describe_stage(text, size, "park", (unsigned)park.next_wave, (unsigned)park.enemies_alive, park.camera_x);
+
+	const size_t used = strlen(text);
+
+	snprintf(text + used, size - used, " holes %u", (unsigned)holes.open);
 }
 
 /* ---- Stage 102: HIGH-TECH DOJO (areas 0 and 1, as stage 101) ---- */
@@ -171,6 +256,8 @@ static void park_build_corridor(uint8_t *map)
 	for (unsigned row = 0; row < STAGE_MAP_ROWS; row++)
 		for (unsigned col = 0; col < STAGE_CORRIDOR_COLS; col++)
 			stage_map_set(map, STAGE_CORRIDOR_COLS, col, row, park_layout[row * STAGE_CORRIDOR_COLS + col]);
+	for (unsigned hole = 0; hole < SNOW_HOLES; hole++)
+		park_hole_blocks(map, hole);
 }
 
 static const custom_map_def park_map = {
@@ -185,7 +272,7 @@ static const custom_stage_ops stages[] = {
 	{
 		CUSTOM_STAGE_SNOW_PARK,
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
-		quiet_host, park_describe,
+		park_host, park_describe,
 		&park_art, &park_map, &tora_boss_ops,
 		quiet_area_start, true,
 	},
