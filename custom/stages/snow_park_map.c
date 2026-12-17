@@ -7,33 +7,34 @@ void snow_map_build_blocks(uint8_t blocks[SNOW_BLOCKS * STAGE_BLOCK_BYTES])
     stage_map_blocks(blocks, SNOW_BLOCKS);
 }
 
-/* The park under the night sky: snow to walk on, a bank, the far skyline, sky */
+/* The park, from the floor up: snow, the iron rail, the hedge, the icicled ledge, the night */
 static void park(uint8_t *map, unsigned cols)
 {
     for (unsigned col = 0; col < cols; col++) {
         for (unsigned row = 0; row < STAGE_FLOOR_ROWS; row++)
-            stage_map_set(map, cols, col, row, (col + row * 2) % 5 == 0 ? SNOW_STEPS : SNOW_GROUND);
-        stage_map_set(map, cols, col, 3, SNOW_BANK);
-        stage_map_set(map, cols, col, 4, col % 3 == 0 ? SNOW_SKYLINE_B : SNOW_SKYLINE_A);
-        for (unsigned row = 5; row < STAGE_MAP_ROWS; row++)
+            stage_map_set(map, cols, col, row, (col * 3 + row * 2) % 7 == 0 ? SNOW_DIP : SNOW_GROUND);
+        stage_map_set(map, cols, col, 3, SNOW_RAIL);
+        stage_map_set(map, cols, col, 4, SNOW_HEDGE);
+        stage_map_set(map, cols, col, 5, col % 3 == 0 ? SNOW_LEDGE_B : SNOW_LEDGE_A);
+        for (unsigned row = 6; row < STAGE_MAP_ROWS; row++)
             stage_map_set(map, cols, col, row, SNOW_SKY);
     }
 }
 
 void snow_map_build_corridor(uint8_t map[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 2])
 {
+    static const uint8_t beds[] = { 1, 5, 17, 21, 34, 38, 44, 48 };
     const unsigned cols = STAGE_CORRIDOR_COLS;
 
     park(map, cols);
-    for (unsigned col = 3; col < STAGE_CORRIDOR_WALL_COL - 4; col += 15)    /* (3, 18, 33, 48) */
-        stage_map_put(map, cols, col, 6, SNOW_TREE, 2, 4);
-    for (unsigned col = 11; col < STAGE_CORRIDOR_WALL_COL; col += 14)       /* (11, 25, 39, 53) */
-        stage_map_put(map, cols, col, 6, SNOW_LAMP, 1, 4);
-    stage_map_put(map, cols, 14, 3, SNOW_BENCH, 2, 1);
-    stage_map_put(map, cols, 28, 3, SNOW_BENCH, 2, 1);
-    stage_map_put(map, cols, 44, 3, SNOW_BENCH, 2, 1);
+    for (unsigned n = 0; n < sizeof beds; n++)
+        stage_map_put(map, cols, beds[n], 3, SNOW_BED, 3, 1);
+    stage_map_put(map, cols, 12, 4, SNOW_SIGN, 2, 2);
+    stage_map_put(map, cols, 29, 4, SNOW_SIGN, 2, 2);
+    stage_map_put(map, cols, SNOW_DRILL_COL - 2, 3, SNOW_DOME, 1, 1);
+    stage_map_put(map, cols, SNOW_DRILL_COL, 5, SNOW_DRILL, 2, 3);
+    stage_map_put(map, cols, SNOW_DRILL_COL, 2, SNOW_DRILL_FOOT, 2, 1);
     stage_map_right_wall(map, cols, STAGE_CORRIDOR_WALL_COL, &ends);
-    stage_map_put(map, cols, STAGE_CORRIDOR_WALL_COL, 5, SNOW_GATE, 2, 3);
 }
 
 void snow_map_build_room(uint8_t map[STAGE_MAP_ROWS * STAGE_ROOM_COLS * 2])
@@ -41,8 +42,8 @@ void snow_map_build_room(uint8_t map[STAGE_MAP_ROWS * STAGE_ROOM_COLS * 2])
     const unsigned cols = STAGE_ROOM_COLS;
 
     park(map, cols);
-    stage_map_put(map, cols, 5, 4, SNOW_FOUNTAIN, 3, 2);
-    stage_map_put(map, cols, 9, 6, SNOW_TREE, 2, 4);
+    stage_map_put(map, cols, 5, 3, SNOW_BED, 3, 1);
+    stage_map_put(map, cols, 9, 4, SNOW_SIGN, 2, 2);
     stage_map_left_wall(map, cols, STAGE_ROOM_LEFT_COL, &ends);
     stage_map_right_wall(map, cols, STAGE_ROOM_WALL_COL, &ends);
 }

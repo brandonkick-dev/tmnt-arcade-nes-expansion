@@ -53,6 +53,11 @@ def our_pixels(picture, palette):
     return float(found.mean())
 
 
+def of_colour(picture, colour):
+    """Where a picture's pixels are the colour, as the game shows it (5 bits a channel)"""
+    return (picture == np.array([(v >> 3) << 3 | v >> 5 for v in colour])).all(axis=2)
+
+
 BALLOON_RGB = (123, 123, 214)    # a speech balloon's fill (the game's)
 SHOGUN_PEN = 26623          # shogun_art_palette[8], his eyes' light yellow (RGB 255, 255, 206)
 PARK_TRIGGERS = {1: 384, 2: 832, 3: 1280}    # the Snow stage's waves' cameras
@@ -172,7 +177,7 @@ def check(runs, work, source):
     failures = []
     sys.path.insert(0, os.path.join(source, "tools"))
     sys.dont_write_bytecode = True    # (nothing written into the source's tools)
-    from make_placeholder_art import DOJO, SNOW    # (the colours of the stages' blocks)
+    from make_placeholder_art import CLOTH, DOJO, SNOW, VEST    # (the colours of the stages' blocks and the boss)
 
     def flames(picture):    # the fire's pixels along the bottom of the screen
         red, green, blue = (picture[190:224, :, n] for n in range(3))
@@ -387,14 +392,14 @@ def check(runs, work, source):
     if swipe < 1 or ball < 1:
         failures.append(f"Tora's attacks on an idle turtle by frame 10000: swipe {swipe}, ball {ball}: " + text)
     takes_bars("Tora", idle, "hurt by swipe")
-    # the ball falling on him, well above his head (white where only the sky and the far skyline are)
-    falls = [int((idle_shown[n][40:100] == 255).all(axis=2).sum()) for n in IDLE_DUMPS
+    # the ball falling on him, well above his head (its shaded faces' blue, which no block has)
+    falls = [int(of_colour(idle_shown[n][40:100], CLOTH[0]).sum()) for n in IDLE_DUMPS
              if (at := re.search(r"ice 1 at (\d+)", idle.get(n, ""))) and 80 <= int(at.group(1)) <= 140]
-    if not falls or max(falls) < 200:
-        failures.append(f"the falling ball of ice is not drawn ({max(falls, default=0)} white pixels in {len(falls)} dumps)")
-    white = int((idle_shown[10000][120:224] == 255).all(axis=2).sum())
-    if white < 300:
-        failures.append(f"Tora is not drawn (frame 10000: {white} white pixels)")
+    if not falls or max(falls) < 60:
+        failures.append(f"the falling ball of ice is not drawn ({max(falls, default=0)} shaded pixels in {len(falls)} dumps)")
+    vest = int(of_colour(idle_shown[10000][120:224], VEST[1]).sum())
+    if vest < 100:
+        failures.append(f"Tora is not drawn (frame 10000: {vest} pixels of his vest)")
 
     # two players: player 2 joins in the turtle choice (attack), both walk right and attack
     pair, _ = runs["two"].result()

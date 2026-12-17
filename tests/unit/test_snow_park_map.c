@@ -41,14 +41,15 @@ int main(void)
         for (unsigned col = 0; col < STAGE_ROOM_COLS; col++)
             CHECK(at(room, STAGE_ROOM_COLS, col, row) >= 0);
     }
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 0) == SNOW_STEPS);
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 3) == SNOW_BANK);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 0) == SNOW_DIP);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 3) == SNOW_RAIL);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 4) == SNOW_HEDGE);
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 0, 7) == SNOW_SKY);
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 3, 6) == SNOW_TREE);        /* a tree's top left, and its bottom right */
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 4, 3) == SNOW_TREE + 7);
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57, 5) == SNOW_GATE);       /* the exit, in the side wall */
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 58, 3) == SNOW_GATE + 5);
-    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 48, 6) == SNOW_TREE);       /* furniture past the arcade's own length */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 12, 4) == SNOW_SIGN);       /* the sign's top left, and its bottom right */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, 13, 3) == SNOW_SIGN + 3);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, SNOW_DRILL_COL, 5) == SNOW_DRILL);      /* the drill near the end */
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, SNOW_DRILL_COL + 1, 3) == SNOW_DRILL + 5);
+    CHECK(at(corridor, STAGE_CORRIDOR_COLS, SNOW_DRILL_COL, 2) == SNOW_DRILL_FOOT);
     /* the right wall's floor edge: a column further right each row down */
     for (unsigned row = 0; row < 3; row++) {
         CHECK(at(corridor, STAGE_CORRIDOR_COLS, 57 + 2 - row, row) == SNOW_RIGHT_A);
@@ -58,7 +59,7 @@ int main(void)
     }
     CHECK(at(corridor, STAGE_CORRIDOR_COLS, 63, 0) == SNOW_SIDE);
     CHECK(at(room, STAGE_ROOM_COLS, 0, 0) == SNOW_SIDE);
-    CHECK(at(room, STAGE_ROOM_COLS, 5, 4) == SNOW_FOUNTAIN);
+    CHECK(at(room, STAGE_ROOM_COLS, 5, 3) == SNOW_BED);
 
     if (failed) {
         printf("%d assertion(s) failed!\n", failed);

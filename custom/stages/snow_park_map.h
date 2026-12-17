@@ -7,15 +7,17 @@
 /* SNOWY CENTRAL PARK's blocks, in the order tools/make_placeholder_art.py draws them into snow_blocks.png. The objects'
  * blocks are numbered from their first, row by row from the top left */
 enum {
-    SNOW_SKY, SNOW_SKYLINE_A, SNOW_SKYLINE_B, SNOW_BANK, SNOW_GROUND, SNOW_STEPS,
+    SNOW_SKY, SNOW_LEDGE_A, SNOW_LEDGE_B, SNOW_HEDGE, SNOW_RAIL, SNOW_GROUND, SNOW_DIP,
     SNOW_SIDE, SNOW_EDGE_LOW, SNOW_EDGE_HIGH, SNOW_RIGHT_A, SNOW_RIGHT_B, SNOW_LEFT,
-    SNOW_TREE,                          /* 2 x 4 */
-    SNOW_LAMP = SNOW_TREE + 8,          /* 1 x 4 */
-    SNOW_BENCH = SNOW_LAMP + 4,         /* 2 x 1 */
-    SNOW_GATE = SNOW_BENCH + 2,         /* 2 x 3: the corridor's exit */
-    SNOW_FOUNTAIN = SNOW_GATE + 6,      /* 3 x 2: in the end room */
-    SNOW_BLOCKS = SNOW_FOUNTAIN + 6
+    SNOW_BED,                           /* 3 x 1: a raised snow bed with two bushes */
+    SNOW_SIGN = SNOW_BED + 3,           /* 2 x 2 */
+    SNOW_DOME = SNOW_SIGN + 4,          /* 1 x 1: the fixture on the rail beside the drill */
+    SNOW_DRILL,                         /* 2 x 3: up out of the snow at the corridor's end, its door open */
+    SNOW_DRILL_FOOT = SNOW_DRILL + 6,   /* 2 x 1: the broken floor before it */
+    SNOW_BLOCKS = SNOW_DRILL_FOOT + 2
 };
+
+#define SNOW_DRILL_COL  53      /* the drill's left column */
 
 void snow_map_build_blocks(uint8_t blocks[SNOW_BLOCKS * STAGE_BLOCK_BYTES]);
 void snow_map_build_corridor(uint8_t map[STAGE_MAP_ROWS * STAGE_CORRIDOR_COLS * 2]);
