@@ -59,6 +59,7 @@ void thrower_init(boss_thrower *t, fx_t x, fx_t y)
     t->pos_y = y;
     t->min_x = t->min_y = INT32_MIN;
     t->max_x = t->max_y = INT32_MAX;
+    t->enter_y = y;
     t->timer = 0;
     t->swipe_wait = 0;
     t->ball_wait = THROWER_BALL_EVERY;
@@ -79,9 +80,22 @@ void thrower_set_arena(boss_thrower *t, fx_t min_x, fx_t max_x, fx_t min_y, fx_t
     t->max_y = max_y;
 }
 
+void thrower_enter(boss_thrower *t, fx_t to_y)
+{
+    t->enter_y = to_y;
+    set_mode(t, THROWER_ENTER);
+}
+
 void thrower_update(boss_thrower *t, fx_t target_x, fx_t target_y)
 {
     t->timer++;
+    if (t->mode == THROWER_ENTER) {
+        if (t->timer > THROWER_ENTER_WAIT)
+            step_depth(t, t->enter_y);
+        if (t->pos_y == t->enter_y)
+            set_mode(t, THROWER_IDLE);
+        return;
+    }
     if (t->swipe_wait > 0)
         t->swipe_wait--;
     if (t->ball_wait > 0)
@@ -155,13 +169,14 @@ void thrower_update(boss_thrower *t, fx_t target_x, fx_t target_y)
         break;
 
     case THROWER_DEFEATED:
+    case THROWER_ENTER:    /* (above) */
         break;
     }
 }
 
 bool thrower_take_hit(boss_thrower *t, uint8_t damage)
 {
-    if (t->mode == THROWER_HURT || t->mode == THROWER_DEFEATED || t->mode == THROWER_THROW
+    if (t->mode == THROWER_ENTER || t->mode == THROWER_HURT || t->mode == THROWER_DEFEATED || t->mode == THROWER_THROW
         || (t->mode == THROWER_SWIPE && t->strike_back))
         return false;
 

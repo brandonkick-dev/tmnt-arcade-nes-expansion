@@ -380,8 +380,30 @@ static int test_ball_due_in_reach(void)
     return 0;
 }
 
+/* Out of a doorway: standing, then straight forward in depth, unhittable and doing nothing until there */
+static int test_enter(void)
+{
+    boss_thrower t = at_home();
+    const fx_t to = HOME_Y - FX(2);    /* (4 frames' walk) */
+
+    thrower_enter(&t, to);
+    CHECK(t.mode == THROWER_ENTER && t.timer == 0);
+    run(&t, THROWER_ENTER_WAIT, HOME_X, HOME_Y);    /* (the target in reach: no swipe) */
+    CHECK(t.mode == THROWER_ENTER && t.pos_x == HOME_X && t.pos_y == HOME_Y);
+    CHECK(!thrower_take_hit(&t, 4) && t.health == THROWER_MAX_HEALTH);
+    run(&t, 3, FAR_X, HOME_Y);
+    CHECK(t.mode == THROWER_ENTER && t.pos_x == HOME_X && t.pos_y < HOME_Y && t.pos_y > to);
+    CHECK(!thrower_take_hit(&t, 4));
+    run(&t, 1, FAR_X, HOME_Y);
+    CHECK(t.mode == THROWER_IDLE && t.timer == 0 && t.pos_y == to);
+    CHECK(t.ball_wait == THROWER_BALL_EVERY && t.ice == ICE_NONE);
+    CHECK(thrower_take_hit(&t, 4) && t.health == THROWER_MAX_HEALTH - 4);
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(test_enter() == 0);
     CHECK(test_ball_due_in_reach() == 0);
     CHECK(test_init() == 0);
     CHECK(test_idle_then_walk() == 0);

@@ -9,7 +9,7 @@
  * a walk, or when one is due, a ball of ice drops on him from the ceiling: he catches it and throws it along his row. */
 
 typedef enum { THROWER_IDLE, THROWER_WALK, THROWER_SWIPE, THROWER_CATCH, THROWER_THROW, THROWER_HURT,
-               THROWER_DEFEATED } thrower_mode;
+               THROWER_DEFEATED, THROWER_ENTER } thrower_mode;
 typedef enum { ICE_NONE, ICE_FALLING, ICE_HELD, ICE_FLYING } thrower_ice;
 
 #define THROWER_MAX_HEALTH      48
@@ -28,6 +28,8 @@ typedef enum { ICE_NONE, ICE_FALLING, ICE_HELD, ICE_FLYING } thrower_ice;
 #define THROWER_THROW_FRAMES    45
 #define THROWER_BALL_EVERY      240       /* a ball is due this long after the last, however near his target keeps */
 
+#define THROWER_ENTER_WAIT      40        /* frames standing where he comes in from, before he steps out */
+
 #define ICE_DROP_HEIGHT         FX(160)
 #define ICE_FALL_SPEED          0x400
 #define ICE_CATCH_HEIGHT        FX(48)
@@ -39,6 +41,7 @@ typedef enum { ICE_NONE, ICE_FALLING, ICE_HELD, ICE_FLYING } thrower_ice;
 typedef struct {
     fx_t pos_x, pos_y;                  /* pos_y is depth on the floor */
     fx_t min_x, max_x, min_y, max_y;
+    fx_t enter_y;                       /* the depth ENTER walks forward to */
     uint16_t timer, swipe_wait;         /* timer: frames spent in the current mode */
     uint16_t ball_wait;                 /* frames until a ball is due */
     uint8_t mode, health, hits_taken, strike_back;
@@ -51,6 +54,9 @@ void thrower_init(boss_thrower *t, fx_t x, fx_t y);   /* IDLE, full health, faci
                                                         (BALL_EVERY), arena INT32_MIN..MAX */
 /* Set the arena right after init: in the default one a thrown ball is never gone, and no other drops */
 void thrower_set_arena(boss_thrower *t, fx_t min_x, fx_t max_x, fx_t min_y, fx_t max_y);
+/* Set after the arena: he comes in from a doorway at his place, standing ENTER_WAIT frames, then walking straight in
+ * depth to 'to_y', and is IDLE there. Meanwhile he takes no hits and attacks nothing, and no ball is counted down */
+void thrower_enter(boss_thrower *t, fx_t to_y);
 void thrower_update(boss_thrower *t, fx_t target_x, fx_t target_y);   /* one frame */
 bool thrower_take_hit(boss_thrower *t, uint8_t damage);    /* false if ignored */
 bool thrower_swipe_live(const boss_thrower *t);

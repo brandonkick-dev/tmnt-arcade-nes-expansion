@@ -38,7 +38,11 @@
    whole on it */
 #define ARENA_LEFT          CUSTOM_ARENA_LEFT
 #define ARENA_RIGHT         CUSTOM_ARENA_RIGHT
-#define START_X             0x16800                      /* (the drill's door: where the game lets Rocksteady out) */
+/* The park's drill's doorway, as tools/make_park_art.py draws it with the camera at the corridor's end: its middle in
+   the turtles' screen x and its floor in depth. Tora comes out of it forward to ENTER_TO */
+#define DOOR_X              (246 << 8)
+#define DOOR_DEPTH          (88 << 8)
+#define ENTER_TO            (56 << 8)
 
 #define BODY_HALF_WIDTH     20       /* Tora's body */
 #define BODY_HEIGHT         56
@@ -105,7 +109,7 @@ uint32_t custom_reference_turtle(fx_t x)
 }
 
 /* Called as each spawn_enemies frame of the custom stage's end room runs: Tora comes in once 'ready' (the drill has let
-   its boss in: custom_glue.c), on the nearest turtle's row, then goes for the nearest turtle. With none alive he waits
+   its boss in: custom_glue.c), out of the drill's doorway, then goes for the nearest turtle. With none alive he waits
    (his own place given as the target would be in reach, and he would swipe at nothing) */
 static void tora_boss_update(bool ready)
 {
@@ -113,13 +117,14 @@ static void tora_boss_update(bool ready)
 
 	if (!present && !ready)
 		return;
-	turtle = custom_closest_live_turtle(present ? (fx_t)tora.pos_x : (fx_t)START_X);
+	turtle = custom_closest_live_turtle(present ? (fx_t)tora.pos_x : (fx_t)DOOR_X);
 	if (turtle == 0 && !present)
 		return;    /* (no turtle alive to come in on) */
 	if (!present)
 	{
-		thrower_init(&tora, (fx_t)START_X, (fx_t)OBJECT(turtle)->y);
+		thrower_init(&tora, (fx_t)DOOR_X, (fx_t)DOOR_DEPTH);
 		thrower_set_arena(&tora, (fx_t)ARENA_LEFT, (fx_t)ARENA_RIGHT, (fx_t)CUSTOM_ARENA_FRONT, (fx_t)CUSTOM_ARENA_BACK);
+		thrower_enter(&tora, (fx_t)ENTER_TO);
 		present = true;
 	}
 	if (turtle != 0)
@@ -167,6 +172,10 @@ static uint8_t pose(void)
 {
 	switch (tora.mode)
 	{
+	case THROWER_ENTER:
+		if (tora.timer <= THROWER_ENTER_WAIT)
+			return TORA_POSE_IDLE;
+		/* fall through */
 	case THROWER_WALK:
 		return (tora.timer / WALK_POSE_FRAMES) % 2u == 0u ? TORA_POSE_WALK_A : TORA_POSE_WALK_B;
 	case THROWER_SWIPE:
@@ -337,8 +346,9 @@ static void tora_boss_leave(void)
 static void tora_boss_describe(char *text, size_t size)
 {
 	if (present && size > 0)
-		snprintf(text, size, ", tora health %u mode %u, hurt by swipe %u ball %u, ice %u at %d", (unsigned)tora.health,
-			(unsigned)tora.mode, swipe_hurts, ball_hurts, (unsigned)tora.ice, (int)(tora.ice_height >> 8));
+		snprintf(text, size, ", tora health %u mode %u, hurt by swipe %u ball %u, ice %u at %d, stands %d %d",
+			(unsigned)tora.health, (unsigned)tora.mode, swipe_hurts, ball_hurts, (unsigned)tora.ice,
+			(int)(tora.ice_height >> 8), (int)(tora.pos_x >> 8), (int)(tora.pos_y >> 8));
 	else if (size > 0)
 		text[0] = '\0';
 }

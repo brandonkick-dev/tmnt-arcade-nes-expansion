@@ -35,6 +35,10 @@ read them afterwards: the test takes about as long as the longest run, not their
 
 6. A turtle walks into a snow-covered hole (Task 4.22): a bar lost, it climbs out, the hole stays black.
 
+7. Tora comes out of the drill (Task 4.18): the drill is on the screen before he is, he is first seen standing in its
+   doorway (the turtles' screen x 246, depth 88), cannot be hurt while he steps out, walks forward out of it, and is
+   in front of it, drawn there, when the fight begins.
+
 Skipped (exit 77) when the assets are not extracted: the headless game needs the player's own.
 """
 import json
@@ -70,6 +74,8 @@ CORRIDOR_END = 1568    # the camera at a corridor's end, where its boss is
 HOLE_LINES = slice(176, 208)    # the screen's lines with floor row 1's holes
 PARK_ROWS = slice(56, 110)    # the screen's lines with the park's skyline and bushes
 PARK_LEFT, PARK_TOP, PARK_SLACK = 6, 16, 4
+DOOR_DUMPS = list(range(6900, 7140, 4))    # (Tora comes in about 6950 for the idle turtle)
+DOOR = (slice(100, 152), slice(137, 164))    # the drill's doorway on the screen: lines and columns, as in the picture
 HOLE_WALK_DUMPS = [1174, 1210, 1282, 1366, 1450]    # (a turtle walks into the first hole on its row)
 
 # the frames dumped, where both a run and its check need them
@@ -112,8 +118,8 @@ def run(headless, assets, source, work, name, actions, frames, dumps, script=Non
 
 def write_scripts(work):
     """The controls the test makes up, written before any run reads them; their paths by name"""
-    def every_30(first, end, players):
-        return [f"{frame + 15 * player} press attack{player + 1} 2\n" for frame in range(first, end, 30)
+    def every_30(first, end, players, period=30, gap=15):
+        return [f"{frame + gap * player} press attack{player + 1} 2\n" for frame in range(first, end, period)
                 for player in range(players)]
 
     alone = ["900 press jump1 2\n", "1300 hold right1\n"]
@@ -126,7 +132,7 @@ def write_scripts(work):
         "corridor_dojo": corridor,
         "idle_dojo": alone + every_30(1400, 8400, 1),    # (attacks only until Shogun is about to come in)
         "pair_dojo": pair + every_30(1400, 15481, 2),    # (to just before the menu)
-        "two": pair + every_30(1400, 10880, 2),    # (to just before the menu)
+        "two": pair + every_30(1400, 10880, 2, 20, 11),    # (to just before the menu; Tora out of his doorway about 9700)
         "hole": ["900 hold up1\n", "906 release up1\n", "920 hold right1\n"],    # (along the first holes' row)
     }
     os.makedirs(work, exist_ok=True)
@@ -153,6 +159,7 @@ def start_runs(pool, headless, assets, source, work):
     play("corridor_wide", "custom/stage.actions", WIDE_BOSS_FRAME + 10, CORRIDOR_DUMPS + [WIDE_BOSS_FRAME],
          made["corridor"], wide=3)
     play("hole", "custom/corridor.actions", HOLE_WALK_DUMPS[-1] + 10, HOLE_WALK_DUMPS, made["hole"])
+    play("door", "custom/stage.actions", DOOR_DUMPS[-1] + 10, DOOR_DUMPS, made["idle"])
     play("fresh_first", "custom/fresh_first.actions", FRESH_FRAME + 10, [FRESH_FRAME])
     play("two", "custom/stage.actions", 11010, [10000, 11000], made["two"])
     play("fight", "console/snow_park.txt", 11200, [9600, 11000, 11150], snow_play, True)
@@ -295,6 +302,34 @@ def check(runs, work, source):
         for frame in (1366, 1450):
             if hole_like(frame, opened) < 0.95:
                 failures.append(f"the hole is not black after the fall, frame {frame}: {hole_like(frame, opened):.0%}")
+
+    # Tora out of the drill (Task 4.18): the drill stands (its dark doorway) before he is in; he is first in the doorway,
+    # unhurt while he walks out, then in front of it, and drawn in the doorway at first (his vest's colour there)
+    came, shown_door = runs["door"].result()
+    steps = {}
+    for frame in DOOR_DUMPS:
+        found = re.search(r"tora health (\d+) mode (\d).*stands (-?\d+) (-?\d+)", came.get(frame, ""))
+        if found:
+            steps[frame] = tuple(int(n) for n in found.groups())
+    if not steps or min(steps) == DOOR_DUMPS[0]:
+        failures.append("Tora out of the drill: he is in before the first dump, or never: " + came.get(DOOR_DUMPS[0], "?"))
+    else:
+        first = min(steps)
+        health, mode, x, y = steps[first]
+        before = float((shown_door[first - 4][DOOR].max(axis=2) < 40).mean())    # (its dark inside)
+        if mode != 7 or x != 246 or y < 80:
+            failures.append(f"Tora out of the drill: first seen not in the doorway: mode {mode} at {x}, {y}")
+        if before < 0.5:
+            failures.append(f"Tora out of the drill: the drill's doorway is not dark before he comes ({before:.0%})")
+        in_door = int(of_colour(shown_door[first][DOOR], VEST[1]).sum())
+        if in_door < 40:
+            failures.append(f"Tora out of the drill: he is not drawn in the doorway ({in_door} pixels of his vest)")
+        walking = [steps[n] for n in sorted(steps) if steps[n][1] == 7]
+        if any(h != 48 for h, _, _, _ in walking) or [yy for _, _, _, yy in walking] != sorted((yy for _, _, _, yy in walking), reverse=True):
+            failures.append(f"Tora out of the drill: hurt while stepping out, or not walking forward: {walking[:6]}")
+        last = steps[max(steps)]
+        if last[1] == 7 or last[3] > 60:
+            failures.append(f"Tora out of the drill: not out by frame {max(steps)}: {last}")
 
     # TMNT_PLAYTEST=1: each wave one enemy, the three still holding the camera, and the boss reached
     short, _ = runs["playtest"].result()
