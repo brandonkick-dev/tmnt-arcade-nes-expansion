@@ -16,7 +16,6 @@ int main(void) {
         assert(s.camera_x == 0);
         assert(s.next_wave == 0);
         assert(s.enemies_alive == 0);
-        assert(s.clock == 0);
         printf("  test_dojo_reset: PASSED\n");
     }
 
@@ -83,56 +82,6 @@ int main(void) {
         printf("  test_dojo_enemy_defeated_no_underflow: PASSED\n");
     }
 
-    /* test_dojo_hazard_tick */
-    {
-        dojo_state s = { .clock = 0 };
-        for (int i = 0; i < 120; i++) {
-            dojo_hazard_tick(&s);
-            assert(s.clock == ((uint16_t)(i + 1) % 120));
-        }
-        printf("  test_dojo_hazard_tick: PASSED\n");
-    }
-
-    /* test_dojo_hazard_phase_off */
-    {
-        dojo_state s = { .clock = 0 };
-        assert(dojo_hazard_phase_now(&s) == DOJO_HAZARD_OFF);
-        s.clock = 39;
-        assert(dojo_hazard_phase_now(&s) == DOJO_HAZARD_OFF);
-        printf("  test_dojo_hazard_phase_off: PASSED\n");
-    }
-
-    /* test_dojo_hazard_phase_warn */
-    {
-        dojo_state s = { .clock = 40 };
-        assert(dojo_hazard_phase_now(&s) == DOJO_HAZARD_WARN);
-        s.clock = 79;
-        assert(dojo_hazard_phase_now(&s) == DOJO_HAZARD_WARN);
-        printf("  test_dojo_hazard_phase_warn: PASSED\n");
-    }
-
-    /* test_dojo_hazard_phase_live */
-    {
-        dojo_state s = { .clock = 80 };
-        assert(dojo_hazard_phase_now(&s) == DOJO_HAZARD_LIVE);
-        s.clock = 119;
-        assert(dojo_hazard_phase_now(&s) == DOJO_HAZARD_LIVE);
-        printf("  test_dojo_hazard_phase_live: PASSED\n");
-    }
-
-    /* test_dojo_hazard_at_zones */
-    {
-        assert(!dojo_hazard_at(FX(351)));  /* just before zone */
-        assert(dojo_hazard_at(FX(352)));   /* at start of zone */
-        assert(dojo_hazard_at(FX(447)));   /* at end of zone (included) */
-        assert(!dojo_hazard_at(FX(448)));  /* just after zone */
-        assert(!dojo_hazard_at(FX(703)));  /* just before zone */
-        assert(dojo_hazard_at(FX(704)));   /* at start of zone */
-        assert(dojo_hazard_at(FX(799)));   /* at end of zone (included) */
-        assert(!dojo_hazard_at(FX(800)));  /* just after zone */
-        printf("  test_dojo_hazard_at_zones: PASSED\n");
-    }
-
     /* test_dojo_camera_limit_registry_max */
     {
         dojo_state s = { .camera_x = FX(800), .next_wave = 3, .enemies_alive = 0 };
@@ -147,33 +96,6 @@ int main(void) {
         assert(dojo_step(&s, -FX(10)) == DOJO_NO_WAVE);
         assert(s.camera_x == FX(100));
         printf("  test_dojo_step_negative_dx_ignored: PASSED\n");
-    }
-
-    /* test_dojo_hazard_step: hurt only in a live strip, on the ground and hittable, then every 30 frames */
-    {
-        dojo_state s;
-        dojo_reset(&s);
-        for (int i = 0; i < DOJO_HAZARD_TURTLES; i++) assert(s.cooldown[i] == 0);
-
-        s.clock = 79;   /* warning: not yet */
-        assert(!dojo_hazard_step(&s, 0, FX(400), true));
-        s.clock = 80;   /* live */
-        assert(!dojo_hazard_step(&s, 0, FX(351), true));   /* off the strip */
-        assert(!dojo_hazard_step(&s, 0, FX(448), true));
-        assert(!dojo_hazard_step(&s, 0, FX(400), false));  /* in the air, down or already hit */
-        assert(dojo_hazard_step(&s, 0, FX(400), true));    /* hurt */
-        assert(s.cooldown[0] == DOJO_HAZARD_COOLDOWN);
-        for (int i = 1; i < DOJO_HAZARD_COOLDOWN; i++) {
-            assert(!dojo_hazard_step(&s, 0, FX(400), true));   /* the cooldown: 29 frames */
-        }
-        assert(dojo_hazard_step(&s, 0, FX(400), true));    /* the 30th frame: hurt again */
-        assert(dojo_hazard_step(&s, 1, FX(720), true));    /* another turtle, the other strip, its own cooldown */
-        assert(!dojo_hazard_step(&s, 1, FX(720), true));
-        assert(!dojo_hazard_step(&s, DOJO_HAZARD_TURTLES, FX(400), true));   /* no such slot */
-        s.clock = 0;    /* off: not hurt even with the cooldown over */
-        s.cooldown[2] = 0;
-        assert(!dojo_hazard_step(&s, 2, FX(400), true));
-        printf("  test_dojo_hazard_step: PASSED\n");
     }
 
     printf("\nAll tests passed!\n");

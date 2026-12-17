@@ -199,9 +199,8 @@ static void tora_boss_draw(void)
 			TORA_FIRST_CELL, TORA_SPRITE_BANK, false);
 }
 
-/* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health. Shared: a
-   boss's attack and a stage's hazard both hurt a turtle this way */
-void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
+/* A turtle's hit (check_attacks): its hit routine, the attacker's reaction, and the damage from its health. */
+static void hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right)
 {
 	OBJECT(turtle)->flags &= (uint8_t)~TURTLE_HITTABLE;
 	OBJECT(turtle)->hit_routine = (uint16_t)(((uint32_t)OBJECT(turtle)->routine << 8u) | OBJECT(turtle)->state);
@@ -237,7 +236,7 @@ bool custom_attack_turtles(hit_attack attack, bool flipped, int screen_x, int sc
 		body.depth = (int16_t)OBJECT(turtle)->depth;
 		if (hitbox_overlap(from, flipped, attack, at, body))
 		{
-			custom_hurt_turtle(turtle, reaction, damage, screen_x < (int)OBJECT(turtle)->screen_x);    /* (thrown away from the boss) */
+			hurt_turtle(turtle, reaction, damage, screen_x < (int)OBJECT(turtle)->screen_x);    /* (thrown away from the boss) */
 			return true;
 		}
 	}

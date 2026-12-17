@@ -218,8 +218,6 @@ void custom_glue_spawn(void)
 		return;
 	}
 	count_defeated(ops);
-	if (ops->frame != NULL)
-		ops->frame((int32_t)(LAYER(LAYER_B)->x - origin));
 	while (pending_spawns > 0 && put_in_enemy())
 		pending_spawns--;
 	wave = ops->wave_step((int32_t)(LAYER(LAYER_B)->x - origin));
@@ -238,38 +236,6 @@ void custom_glue_spawn(void)
 	if (!two_areas())
 		custom_boss_update(ops->waves_done() && ops->enemies_alive() == 0 && pending_spawns == 0
 			&& (fx_t)(LAYER(LAYER_B)->x - origin) >= ops->camera_limit());
-}
-
-/* Ice (SNOW_ICE_DECEL): a turtle that walked keeps its speed, and once the stick is released it slides on, slowing,
-   until it stops or meets a wall. Only on the ground standing or walking (routine 0 or 1, state 0): the attack, hit and jump
-   routines clear the slide. A slide never carries the turtle out of the screen: turtle_run_all clamps x after
-   turtle_move. */
-#define TURTLE_SLOTS       4u
-#define WALL_CONTACTS      0x28u    /* the sides' contacts (as turtle_move reads them) */
-
-static fx_t slide[TURTLE_SLOTS];
-
-void custom_glue_ice(uint32_t object, int32_t walked_dx)
-{
-	const uint32_t slot = (object - OBJECT_ADDRESS(0)) / 0x50u;
-	const custom_stage_ops *ops = custom_stage_on();
-
-	if (slot >= TURTLE_SLOTS)
-		return;
-	if (ops == NULL || ops->slide == NULL || scene != SCENE_PLAY || OBJECT(object)->routine > 1u || OBJECT(object)->state != 0u
-		|| OBJECT(object)->height_whole != OBJECT(object)->floor_height)
-	{
-		slide[slot] = 0;
-		return;
-	}
-	{
-		const fx_t extra = ops->slide(&slide[slot], (fx_t)walked_dx);
-
-		if (extra != 0 && (OBJECT(object)->contacts & WALL_CONTACTS) != 0u)
-			slide[slot] = 0;    /* (a wall stops it) */
-		else
-			OBJECT(object)->x += (uint32_t)(int32_t)extra;
-	}
 }
 
 /* The screen may not scroll past 'limit': the layers all take it, not the segment's own (1328 for the street's) */

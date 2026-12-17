@@ -51,27 +51,6 @@ void snow_park_enemy_defeated(snow_park_state *s) {
     }
 }
 
-fx_t snow_park_apply_ice(fx_t speed, fx_t input_accel) {
-    if (input_accel == 0) {
-        return fx_toward_zero(speed, SNOW_ICE_DECEL);
-    }
-    return fx_clamp(speed + input_accel, -SNOW_MAX_SPEED, SNOW_MAX_SPEED);
-}
-
-/* Ice slide: returns the extra x movement this frame from sliding.
- * If walking (walked_dx != 0): set slide_speed to clamped walked_dx, return 0.
- * Else (coasting): apply ice friction and return slid amount. */
-fx_t snow_park_slide(fx_t *slide_speed, fx_t walked_dx) {
-    if (walked_dx != 0) {
-        *slide_speed = fx_clamp(walked_dx, -SNOW_MAX_SPEED, SNOW_MAX_SPEED);
-        return 0;  /* No extra slide movement while walking */
-    }
-    /* Coasting: apply ice friction */
-    fx_t new_speed = snow_park_apply_ice(*slide_speed, 0);
-    *slide_speed = new_speed;
-    return new_speed;  /* Return the new speed as slide contribution */
-}
-
 fx_t snow_park_camera_limit(const snow_park_state *s) {
     if (s->enemies_alive > 0) {
         return s->camera_x;

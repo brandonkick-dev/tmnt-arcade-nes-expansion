@@ -250,8 +250,8 @@ void turtle_run_all(void)
 
 
 /* the stick moves the turtle across and up or down, or pushes the scroll at the screen's edges (as WIDE and the home
-   version run it; turtle_move below adds a custom stage's ice) */
-static void turtle_move_wide(uint32_t object, uint32_t inputs)
+   version run it) */
+void turtle_move(uint32_t object, uint32_t inputs)
 {
 	bool L_01AE2C = false, L_01AEA8 = false, L_01AFD4 = false, L_01B012 = false, L_01B086 = false;
 	uint32_t carry = 0;
@@ -1018,16 +1018,6 @@ static void turtle_move_wide(uint32_t object, uint32_t inputs)
 		y_speed = y_speed >> 3;
 	OBJECT(object)->y += y_speed;
 }
-
-/* The turtle's move, then a custom stage's ice slide (custom_glue.c) from how far the stick moved it */
-void turtle_move(uint32_t object, uint32_t inputs)
-{
-	const uint32_t before = OBJECT(object)->x;
-
-	turtle_move_wide(object, inputs);
-	custom_glue_ice(object, (int32_t)OBJECT(object)->x - (int32_t)before);
-}
-
 
 /* whether another turtle stands at the opposite edge, so the scroll cannot move away from it */
 uint32_t turtle_other_at_edge(uint8_t edge, uint32_t turtle)

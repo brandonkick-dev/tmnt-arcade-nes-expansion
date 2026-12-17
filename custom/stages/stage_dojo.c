@@ -11,10 +11,6 @@ void dojo_reset(dojo_state *s) {
     s->camera_x = 0;
     s->next_wave = 0;
     s->enemies_alive = 0;
-    s->clock = 0;
-    for (unsigned i = 0; i < DOJO_HAZARD_TURTLES; i++) {
-        s->cooldown[i] = 0;
-    }
 }
 
 int dojo_step(dojo_state *s, fx_t wanted_dx) {
@@ -68,43 +64,4 @@ fx_t dojo_camera_limit(const dojo_state *s) {
     }
     /* Fallback if registry is unavailable (e.g. unit tests without the registry). */
     return FX(1056);
-}
-
-void dojo_hazard_tick(dojo_state *s) {
-    s->clock = (s->clock + 1) % DOJO_HAZARD_PERIOD;
-}
-
-dojo_hazard_phase dojo_hazard_phase_now(const dojo_state *s) {
-    uint16_t clock = s->clock;
-    if (clock < 40) {
-        return DOJO_HAZARD_OFF;
-    } else if (clock < 80) {
-        return DOJO_HAZARD_WARN;
-    } else {
-        return DOJO_HAZARD_LIVE;
-    }
-}
-
-/* Hazard zones: [FX(352), FX(448)) and [FX(704), FX(800)) */
-/* 96 px wide strips: the map's columns 12-14 and 23-25 (the layer starts 32 px in; dojo_map.c) */
-bool dojo_hazard_at(fx_t stage_x) {
-    return (stage_x >= FX(352) && stage_x < FX(448)) ||
-           (stage_x >= FX(704) && stage_x < FX(800));
-}
-
-bool dojo_hazard_step(dojo_state *s, unsigned slot, fx_t stage_x, bool can_be_hurt) {
-    if (slot >= DOJO_HAZARD_TURTLES) {
-        return false;
-    }
-    if (s->cooldown[slot] > 0) {
-        s->cooldown[slot]--;
-    }
-    if (dojo_hazard_phase_now(s) != DOJO_HAZARD_LIVE || s->cooldown[slot] > 0) {
-        return false;
-    }
-    if (!can_be_hurt || !dojo_hazard_at(stage_x)) {
-        return false;
-    }
-    s->cooldown[slot] = DOJO_HAZARD_COOLDOWN;
-    return true;
 }

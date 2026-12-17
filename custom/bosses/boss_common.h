@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include "entities/fixed.h"
 
-/* What Tora (boss_tora.c) and Shogun (boss_shogun.c) do the same (Task 3.15; SPIKE_03_SHOGUN.md "What Tora and Shogun share").
-   Free functions on the fields, not a shared struct: each boss keeps its own struct and names, and its tests. */
+/* What the two bosses (boss_thrower.c, boss_brawler.c) do the same. Free functions on the fields, not a shared struct:
+   each boss keeps its own struct and names, and its tests. */
 
 /* One frame of a patrol walk: face the target (unchanged when on it), step 'speed' toward it without passing it, and stay
    inside [lo, hi] */

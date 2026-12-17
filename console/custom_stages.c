@@ -167,14 +167,14 @@ static const custom_stage_ops stages[] = {
 	{
 		CUSTOM_STAGE_SNOW_PARK,
 		park_reset, park_wave_step, park_enemy_defeated, park_enemies_alive, park_waves_done, park_camera_limit,
-		NULL, quiet_host, NULL, NULL, park_describe,
+		quiet_host, park_describe,
 		&park_art, &park_map, &tora_boss_ops,
 		quiet_area_start, true,
 	},
 	{
 		CUSTOM_STAGE_DOJO,
 		dojo_op_reset, dojo_op_wave_step, dojo_op_enemy_defeated, dojo_op_enemies_alive, dojo_op_waves_done,
-		dojo_op_camera_limit, NULL, quiet_host, NULL, NULL, dojo_describe,
+		dojo_op_camera_limit, quiet_host, dojo_describe,
 		&dojo_art_set, &dojo_maps, &shogun_boss_ops,
 		quiet_area_start, false,    /* (no drill: its boss walks in) */
 	},

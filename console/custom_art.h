@@ -18,7 +18,4 @@ void custom_art_restore(void);
    palettes during its frame, so this goes after its logic: at the end of draw_sprites. Only while the art is loaded */
 void custom_art_palettes(void);
 
-/* One colour of the board's palette RAM, as the art's palettes are written (for a stage's palettes hook) */
-void custom_art_set_colour(unsigned entry, uint16_t colour);
-
 #endif /* TMNT_CONSOLE_CUSTOM_ART_H */

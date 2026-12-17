@@ -238,10 +238,7 @@ typedef struct
 	unsigned (*enemies_alive)(void);
 	bool (*waves_done)(void);                /* every wave started */
 	int32_t (*camera_limit)(void);           /* furthest the camera may scroll, from the origin */
-	int32_t (*slide)(int32_t *speed, int32_t walked_dx);    /* NULL: no ice */
 	void (*host_quiet)(void);                /* the host's own events switched off, each frame of the play */
-	void (*frame)(int32_t camera);           /* each frame of the play: the stage's own events (NULL: none) */
-	void (*palettes)(void);                  /* after the art's palettes, at the end of draw_sprites (NULL: none) */
 	void (*describe)(char *text, size_t size);    /* NULL, or ', ...' for console_describe (the test's view) */
 	const custom_art_set *art;
 	const custom_map_def *map;
@@ -289,10 +286,6 @@ unsigned custom_put_picture(unsigned from, uint32_t turtle, int32_t x, int32_t y
 bool custom_attack_turtles(hit_attack attack, bool flipped, int screen_x, int screen_y, int height, uint8_t reaction,
 	uint8_t damage);    /* a boss's attack: the first turtle it reaches is hurt */
 void custom_turtles_hit_boss(int screen_x, int screen_y, int height, hit_body body, bool (*take_hit)(uint8_t damage));
-/* A turtle hurt as a boss's or a hazard's hit does (check_attacks): its hit routine, the reaction, damage from its health */
-void custom_hurt_turtle(uint32_t turtle, uint8_t reaction, uint8_t damage, bool thrown_right);
-void custom_glue_ice(uint32_t object, int32_t walked_dx);    /* a turtle's ice slide, after its turtle_move */
-
 /* The custom stage's map (custom_map.c: SNOWY CENTRAL PARK's background, installed over layer B as the area's layers
    start; any other area start takes it away), called from wide.c's start_area_layers */
 void custom_map_install(void);

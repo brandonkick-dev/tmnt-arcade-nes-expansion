@@ -87,23 +87,12 @@ static void put_palette(unsigned first, const uint16_t *colours)
 	}
 }
 
-/* One colour of the board's palette (the packer's BGR555, as put_palette writes it) */
-void custom_art_set_colour(unsigned entry, uint16_t colour)
-{
-	tmnt_board.palette[entry * 2u] = (uint8_t)(colour >> 8);
-	tmnt_board.palette[entry * 2u + 1u] = (uint8_t)colour;
-}
-
 void custom_art_palettes(void)
 {
-	const custom_stage_ops *ops = custom_stage_on();
-
 	if (loaded == NULL || custom_stage_current() == NULL)
 		return;
 	if (loaded->sprite_palette != NULL)
 		put_palette(loaded->sprite_palette_first, loaded->sprite_palette);
 	if (loaded->tile_palette != NULL)
 		put_palette(loaded->tile_palette_first, loaded->tile_palette);
-	if (ops != NULL && ops->palettes != NULL)
-		ops->palettes();    /* (a stage's own colours over them; neither stage has any now) */
 }
