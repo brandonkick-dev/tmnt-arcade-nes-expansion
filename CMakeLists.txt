@@ -237,6 +237,10 @@ endif()
 		add_custom_command(TARGET tmnt_console_headless POST_BUILD
 			COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/ports/sdl/font/font.bmp
 				${CMAKE_SOURCE_DIR}/console/art/chevimanports.bmp $<TARGET_FILE_DIR:tmnt_console_headless>)
+		# The art style checker (tools/check_art_style.py, Bolt 05 Task 5.3): its rules catch a flat, one-outline or off-grid sprite
+		if(Python3_FOUND)
+			add_test(NAME art_style COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/check_art_style.py --self-test)
+		endif()
 		# The custom stage played headless (tests/custom/check_stage.py): skipped without the extracted assets
 		if(Python3_FOUND)
 			add_test(NAME custom_stage_play
