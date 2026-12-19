@@ -18,86 +18,51 @@ from PIL import Image
 
 W = H = 64
 
-# pens: 0 clear; the materials' ramps run shadow, base, light, highlight
-FUR = [(52, 72, 120), (104, 136, 188), (166, 196, 232), (232, 244, 255)]
-SKIN = [(76, 44, 56), (140, 88, 92), (204, 142, 124)]
-STEEL = [(36, 40, 56), (84, 92, 112), (158, 168, 186)]
-LEATHER = [(64, 36, 28), (124, 74, 44)]
-OUTLINE = (16, 20, 44)
-EYE = (236, 60, 44)
-TUSK = (240, 224, 176)
-
-PENS = {}
-
-
-def pen(rgb):
-    return PENS.setdefault(rgb, len(PENS) + 1)
-
-
-for ramp in (FUR, SKIN, STEEL, LEATHER):
-    for c in ramp:
-        pen(c)
-pen(OUTLINE), pen(EYE), pen(TUSK)
-assert len(PENS) <= 15
-
-LIGHT = (-0.55, -0.83)          # towards the light: up and left
+# pens (index 0 clear), saturated as the arcade's are; 15 in all
+PALETTE = {
+    "ol": (14, 12, 32),         # outline
+    "r0": (112, 14, 36), "r1": (196, 28, 44), "r2": (244, 92, 68),          # jersey: shadow, base, light
+    "w0": (112, 124, 170), "w1": (196, 208, 236), "w2": (252, 252, 255),    # pads: shadow, base, highlight
+    "m0": (146, 120, 84), "m1": (222, 204, 160),                            # mask: shadow, base
+    "g0": (150, 90, 20), "g1": (248, 176, 36),                              # gloves: shadow, base
+    "k0": (36, 40, 84), "k1": (74, 80, 140),                                # skates and trousers: shadow, base
+    "bl": (176, 190, 208),                                                  # blades
+    "ey": (92, 236, 252),                                                   # eyes
+}
+PEN = {name: i + 1 for i, name in enumerate(PALETTE)}
+assert len(PEN) <= 15
 
 
-class Canvas:
-    """Layers of parts: each pixel keeps its part and its band, a part drawn later covers an earlier one"""
+class Art:
+    """A pen array drawn in painter's order; each pixel also remembers the pen its lit edge takes"""
 
     def __init__(self):
-        self.part = np.zeros((H, W), dtype=np.int16)        # 0 none
-        self.band = np.zeros((H, W), dtype=np.int16)
-        self.ramps = {}
-        self.names = {}
+        self.pens = np.zeros((H, W), dtype=np.int32)
+        self.lit = np.zeros((H, W), dtype=np.int32)
 
-    def blob(self, pid, ramp, cx, cy, rx, ry, bias=0.0, tuft=True, rows=None, cols=None):
-        """An ellipse of a material, shaded by its surface's direction to the light in hard bands"""
-        self.ramps[pid] = ramp
-        steps = len(ramp)
-        for y in range(H):
-            for x in range(W):
-                nx, ny = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
-                d = nx * nx + ny * ny
-                if rows and not rows[0] <= y <= rows[1]:
-                    continue
-                if cols and not cols[0] <= x <= cols[1]:
-                    continue
-                edge = d
-                if tuft:                                        # fur breaks the contour: a notch every few pixels
-                    edge += 0.16 * ((((x >> 1) * 7 + y * 13) % 5) / 4.0 - 0.45) * (1 if d > 0.4 else 0)
-                if edge > 1.0:
-                    continue
-                lit = (nx * LIGHT[0] + ny * LIGHT[1]) * (d ** 0.5)        # -1 (away) .. 1 (toward)
-                value = 0.5 + 0.5 * lit * 1.15 - 0.10 * d + bias
-                if tuft and ((x >> 1) + y * 3) % 7 == 0:
-                    value += 0.09                                # a one-pixel crest on a stroke of fur
-                band = min(steps - 1, max(0, int(value * steps)))
-                self.part[y, x] = pid
-                self.band[y, x] = band
-
-    def poly(self, pid, ramp, points, lit_dir=LIGHT, flat_band=None):
-        """A polygon (corners x, y) shaded across its width: lit side first"""
-        self.ramps[pid] = ramp
-        steps = len(ramp)
+    def poly(self, name, points, lit=None):
         xs = [p[0] for p in points]
         ys = [p[1] for p in points]
         for y in range(min(ys), max(ys) + 1):
             for x in range(min(xs), max(xs) + 1):
                 if inside(points, x + 0.5, y + 0.5):
-                    if flat_band is not None:
-                        band = flat_band
-                    else:
-                        u = ((x - min(xs)) / max(1, max(xs) - min(xs)) * -lit_dir[0] * 0.8
-                             + (y - min(ys)) / max(1, max(ys) - min(ys)) * -lit_dir[1] * 0.8)
-                        band = min(steps - 1, max(0, int((1.0 - u) * steps * 0.9)))
-                    self.part[y, x] = pid
-                    self.band[y, x] = band
+                    self.pens[y, x] = PEN[name]
+                    self.lit[y, x] = PEN[lit or name]
 
-    def pixel(self, x, y, pid, band):
-        self.part[y, x] = pid
-        self.band[y, x] = band
+    def rect(self, name, x0, y0, x1, y1, lit=None):
+        self.poly(name, [(x0, y0), (x1 + 1, y0), (x1 + 1, y1 + 1), (x0, y1 + 1)], lit)
+
+    def dots(self, name, points):
+        for x, y in points:
+            if self.pens[y, x]:
+                self.pens[y, x] = PEN[name]
+
+    def line(self, name, x0, y0, x1, y1):
+        steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(steps + 1):
+            x, y = x0 + (x1 - x0) * i // steps, y0 + (y1 - y0) * i // steps
+            if self.pens[y, x]:
+                self.pens[y, x] = PEN[name]
 
 
 def inside(points, px, py):
@@ -111,97 +76,97 @@ def inside(points, px, py):
     return result
 
 
-def render(canvas, extra):
-    """Pens: each pixel by its part's ramp and band; then the mixed outline; then the one-pixel details in `extra`"""
-    out = np.zeros((H, W), dtype=np.int32)
+def finish(art):
+    """The outline: dark on the shaded edges (right, below), the part's own shadow pen on the lit ones (above, left)"""
+    pens = art.pens.copy()
     for y in range(H):
         for x in range(W):
-            p = canvas.part[y, x]
-            if p:
-                out[y, x] = pen(canvas.ramps[p][canvas.band[y, x]])
-    result = out.copy()
-    dark = pen(OUTLINE)
-    for y in range(H):
-        for x in range(W):
-            p = canvas.part[y, x]
-            if not p:
+            if not art.pens[y, x]:
                 continue
-            ramp = canvas.ramps[p]
             for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
                 nx, ny = x + dx, y + dy
-                outside = not (0 <= nx < W and 0 <= ny < H) or not canvas.part[ny, nx]
-                other = (not outside) and canvas.part[ny, nx] != p
-                if outside:
-                    # the lit edges (up, left) take the material's own shadow pen, the shaded ones the dark outline
-                    result[y, x] = pen(ramp[0]) if (dx, dy) in ((0, -1), (-1, 0)) or ((x >> 1) + y) % 3 == 0 else dark
+                if not (0 <= nx < W and 0 <= ny < H) or not art.pens[ny, nx]:
+                    lit = (dx, dy) in ((0, -1), (-1, 0))
+                    own = art.lit[y, x] != art.pens[y, x]
+                    pens[y, x] = art.lit[y, x] if own and (lit or ((x >> 1) % 3 == 0 if dy else (y >> 1) % 3)) else PEN["ol"]
                     break
-                if other and canvas.band[ny, nx] >= 0 and canvas.part[ny, nx] > p:
-                    result[y, x] = pen(ramp[0]) if ((x >> 1) + y) % 2 else dark          # a part in front: a seam
-                    break
-    for (x, y), colour in extra.items():
-        if 0 <= x < W and 0 <= y < H and result[y, x]:
-            result[y, x] = pen(colour)
-    return result
+    return pens
 
 
 def idle():
-    """The boss, standing, facing left: a hulking brute of the snow in a scrap-steel harness"""
-    c = Canvas()
-    extra = {}
-    # legs and feet (parts 1, 2): two thick stumps, the far one behind
-    c.blob(1, FUR, 42, 50, 6, 11, rows=(40, 60))                                  # far leg
-    c.blob(2, FUR, 24, 51, 8, 11, rows=(40, 60))                                  # near leg
-    c.blob(3, LEATHER, 42, 59, 8, 4, tuft=False, rows=(56, 61))                   # far boot
-    c.blob(4, LEATHER, 22, 59, 10, 4, tuft=False, rows=(56, 61))                  # near boot
-    c.blob(5, FUR, 51, 36, 7, 14)                                                 # far arm, behind the body
-    c.blob(6, SKIN, 53, 50, 5, 5, bias=0.12, tuft=False)                          # far fist
-    c.blob(7, FUR, 32, 33, 19, 15)                                                # barrel chest
-    c.blob(8, FUR, 31, 42, 15, 8)                                                 # heavy belly
-    c.poly(9, LEATHER, [(18, 22), (23, 20), (45, 44), (40, 47)])                  # strap over the chest
-    c.poly(10, STEEL, [(9, 22), (21, 17), (26, 22), (24, 29), (12, 31)])          # shoulder plate
-    c.poly(11, STEEL, [(24, 43), (40, 43), (40, 47), (24, 47)], flat_band=1)      # belt plate
-    c.blob(12, FUR, 13, 39, 8, 15)                                                # near arm, hanging forward
-    c.blob(13, SKIN, 11, 54, 6, 6, bias=0.12, tuft=False)                         # near fist
-    c.blob(14, SKIN, 25, 15, 12, 10, bias=0.2, tuft=False)                        # head, sunk between the shoulders
-    c.blob(15, SKIN, 14, 19, 8, 5, bias=0.2, tuft=False)                          # muzzle
-    c.blob(16, FUR, 30, 8, 14, 6, rows=(2, 10))                                   # mane
-    c.poly(17, [TUSK, TUSK, TUSK, TUSK], [(12, 21), (14, 21), (13, 29), (11, 26)], flat_band=0)    # tusks
-    c.poly(18, [TUSK, TUSK, TUSK, TUSK], [(19, 22), (21, 22), (20, 29), (18, 27)], flat_band=0)
-    for x in range(16, 34):                                                       # brow ridge in shadow
-        extra[(x, 12)] = SKIN[0]
-        extra[(x, 13)] = SKIN[0] if x % 3 else OUTLINE
-    for x in (18, 19, 26, 27):                                                    # small red eyes under the brow
-        extra[(x, 15)] = EYE
-    extra[(17, 15)] = extra[(25, 15)] = OUTLINE
-    extra[(10, 17)] = extra[(11, 17)] = OUTLINE                                   # nostrils
-    for x in range(10, 24):                                                       # mouth line and teeth
-        extra[(x, 22)] = OUTLINE
-    for x in (15, 17, 22):
-        extra[(x, 23)] = TUSK
-    extra[(16, 19)] = SKIN[0]
-    extra[(17, 20)] = SKIN[0]
-    for x, y in ((25, 28), (33, 30), (29, 36), (37, 38), (20, 36), (12, 34), (13, 44), (47, 32), (50, 40), (30, 52), (24, 50)):
-        extra[(x, y)] = FUR[0]
-        extra[(x + 1, y)] = FUR[0]
-    for x, y in ((28, 25), (35, 27), (21, 31), (11, 31), (31, 40), (16, 29)):
-        extra[(x, y)] = FUR[3]
-    extra[(13, 20)] = extra[(14, 19)] = extra[(15, 19)] = STEEL[2]
-    extra[(11, 26)] = extra[(16, 25)] = STEEL[0]
-    for x in (27, 28, 31, 32, 35, 36):
-        extra[(x, 45)] = STEEL[2]
-    return render(c, extra)
+    """A hulking ice-hockey brute, facing left: a goalie's mask with glowing eyes, jersey, big pads, gold gauntlets, skates"""
+    a = Art()
+    # far arm and glove, behind (right of the picture)
+    a.poly("r1", [(45, 21), (54, 24), (55, 38), (48, 41), (44, 31)], "r0")
+    a.poly("r0", [(50, 26), (54, 26), (55, 38), (51, 40)])
+    a.poly("g1", [(47, 39), (56, 37), (58, 48), (49, 50)], "g0")
+    a.poly("g0", [(53, 41), (57, 40), (58, 48), (54, 49)])
+    a.dots("g0", [(50, 44), (51, 44), (52, 44)])
+    # legs: trousers between, pads over them, each knee a hard block
+    a.rect("k0", 28, 38, 36, 57, "k1")
+    a.poly("w1", [(34, 37), (46, 37), (47, 56), (35, 57)], "w0")
+    a.poly("w0", [(42, 39), (46, 39), (47, 56), (43, 57)])
+    a.rect("w2", 36, 39, 37, 47)
+    a.poly("w1", [(16, 37), (31, 37), (31, 57), (15, 57)], "w0")
+    a.poly("w0", [(27, 39), (31, 39), (31, 57), (27, 57)])
+    a.rect("w2", 18, 39, 19, 49)
+    for y in (44, 50):                                  # the pads' stitched ribs
+        a.line("w0", 17, y, 29, y)
+        a.line("w0", 36, y, 44, y)
+    # skates: dark boots, a blade under each
+    a.poly("k0", [(33, 56), (48, 56), (50, 61), (31, 61)], "k1")
+    a.poly("k0", [(12, 56), (31, 56), (31, 61), (9, 61)], "k1")
+    a.line("bl", 30, 62, 50, 62)
+    a.line("bl", 8, 62, 31, 62)
+    a.dots("w2", [(14, 58), (13, 59), (35, 58), (34, 59)])
+    # torso: the jersey, broad at the shoulders, tapering to the belt, a white band across the chest
+    a.poly("r1", [(13, 23), (25, 20), (38, 20), (49, 25), (46, 40), (19, 40), (14, 31)], "r0")
+    a.poly("r0", [(38, 21), (49, 25), (46, 40), (37, 40)])
+    a.poly("r2", [(16, 24), (26, 21), (22, 28), (15, 29)])
+    a.rect("w1", 16, 30, 47, 32, "w0")
+    a.rect("w2", 17, 30, 26, 30)
+    a.rect("w0", 37, 32, 47, 32)
+    a.poly("k0", [(19, 38), (45, 38), (46, 41), (18, 41)], "k1")                    # the belt
+    a.rect("g1", 29, 38, 35, 41, "g0")                                         # the buckle
+    a.rect("g0", 33, 39, 35, 41)
+    # near shoulder pad and arm, hanging forward on the left, a gold gauntlet at the end
+    a.poly("w1", [(4, 21), (17, 18), (23, 24), (21, 32), (8, 33), (3, 27)], "w0")
+    a.poly("w0", [(15, 26), (22, 24), (21, 32), (8, 33)])
+    a.poly("w2", [(6, 22), (14, 19), (13, 22), (7, 26)])
+    a.poly("r1", [(6, 31), (17, 31), (18, 41), (8, 43)], "r0")
+    a.poly("r0", [(13, 32), (17, 32), (18, 41), (13, 42)])
+    a.poly("g1", [(3, 40), (17, 40), (19, 53), (7, 56), (2, 48)], "g0")
+    a.poly("g0", [(13, 43), (18, 42), (19, 53), (11, 55)])
+    a.poly("r2", [(4, 42), (11, 41), (8, 47), (4, 48)])
+    a.line("g0", 5, 50, 16, 51)
+    # head: a goalie's mask, a cage of slits, two glowing eyes; a red crest above; a collar below
+    a.poly("r1", [(21, 18), (37, 18), (40, 24), (18, 24)], "r0")
+    a.poly("m1", [(21, 5), (35, 5), (37, 12), (35, 20), (28, 23), (21, 20), (19, 12)], "m0")
+    a.poly("m0", [(31, 7), (35, 6), (37, 12), (35, 20), (31, 22)])
+    a.poly("r1", [(23, 1), (33, 1), (36, 5), (21, 5)], "r0")
+    a.rect("r0", 31, 2, 35, 4)
+    a.rect("ey", 22, 10, 24, 12)
+    a.rect("ey", 29, 10, 31, 12)
+    for x in (22, 26, 30, 34):                           # the cage: dark slits
+        a.line("ol", x, 14, x, 21)
+    a.line("ol", 20, 16, 36, 16)
+    a.line("ol", 21, 19, 35, 19)
+    a.line("ol", 23, 8, 34, 8)
+    a.dots("w2", [(23, 6), (24, 6)])
+    a.rect("w1", 23, 22, 33, 23, "w0")                   # the throat guard
+    return finish(a)
 
 
 POSES = {"idle": idle}
 
 
 def to_image(pens):
-    palette = {v: k for k, v in PENS.items()}
+    colours = list(PALETTE.values())
     rgba = np.zeros((H, W, 4), dtype=np.uint8)
     for y in range(H):
         for x in range(W):
             if pens[y, x]:
-                rgba[y, x, :3] = palette[int(pens[y, x])]
+                rgba[y, x, :3] = colours[int(pens[y, x]) - 1]
                 rgba[y, x, 3] = 255
     return Image.fromarray(rgba, "RGBA")
 
